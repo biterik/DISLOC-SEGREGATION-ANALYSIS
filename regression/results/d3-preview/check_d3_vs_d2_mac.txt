@@ -1,0 +1,55 @@
+48 tables, 144544 D2 cells compared, 0 differences
+  role change (D3 section 19), ref c_B: 'check' -> 'diagnostic' in 16 rows
+  role change (D3 section 19), ref c_B: 'curve' -> 'diagnostic' in 192 rows
+  role change (D3 section 19), ref c_B: 'headline' -> 'diagnostic' in 16 rows
+  new in D3 (gammaR): Gamma(R) c_B_half: 224 rows
+  new in D3 (stage2): Gamma: 224 rows
+  new in D3 (stage2): N: 96 rows
+  new in D3 (stage2): N_inside_lower: 448 rows
+  new in D3 (stage2): N_inside_upper: 448 rows
+  new in D3 (stage2): N_sol: 96 rows
+  new in D3 (stage2): N_sol_inside_lower: 448 rows
+  new in D3 (stage2): N_sol_inside_upper: 448 rows
+  new in D3 (stage2): b_y_sign: 16 rows
+  new in D3 (stage2): c: 96 rows
+  new in D3 (stage2): c_Bstar: 16 rows
+  new in D3 (stage2): half_ln_ratio_B: 16 rows
+  new in D3 (stage2): half_logit_diff_B: 16 rows
+  new in D3 (stage2): half_ratio_B: 16 rows
+  new in D3 (stage2): layer_count_lower: 16 rows
+  new in D3 (stage2): layer_count_upper: 16 rows
+  new in D3 (stage2): layer_rel_diff: 16 rows
+  new in D3 (stage2): layer_rel_diff_expected: 16 rows
+  new in D3 (stage2): monitor_cluster_max_size: 64 rows
+  new in D3 (stage2): monitor_frac_ordered: 64 rows
+  new in D3 (stage2): monitor_n_nuclei: 64 rows
+  new in D3 (stage2): monitor_s1_per_solute: 64 rows
+  new in D3 (stage2): monitor_s2_per_solute: 64 rows
+  new in D3 (stage2): tensile_half: 16 rows
+  new in D3 (stage2): tensile_half_manifest_flag: 16 rows
+  new in D3 (stage3): Gamma: 224 rows
+  new in D3 (stage3): N: 96 rows
+  new in D3 (stage3): N_inside_lower: 448 rows
+  new in D3 (stage3): N_inside_upper: 448 rows
+  new in D3 (stage3): N_sol: 96 rows
+  new in D3 (stage3): N_sol_inside_lower: 448 rows
+  new in D3 (stage3): N_sol_inside_upper: 448 rows
+  new in D3 (stage3): b_y_sign: 16 rows
+  new in D3 (stage3): c: 96 rows
+  new in D3 (stage3): c_Bstar: 16 rows
+  new in D3 (stage3): cell_offset_check: 16 rows
+  new in D3 (stage3): far_field_vs_coex_code: 16 rows
+  new in D3 (stage3): half_ln_ratio_B: 16 rows
+  new in D3 (stage3): half_logit_diff_B: 16 rows
+  new in D3 (stage3): half_ratio_B: 16 rows
+  new in D3 (stage3): layer_count_lower: 16 rows
+  new in D3 (stage3): layer_count_upper: 16 rows
+  new in D3 (stage3): layer_rel_diff: 16 rows
+  new in D3 (stage3): layer_rel_diff_expected: 16 rows
+  new in D3 (stage3): monitor_cluster_max_size: 64 rows
+  new in D3 (stage3): monitor_frac_ordered: 64 rows
+  new in D3 (stage3): monitor_n_nuclei: 64 rows
+  new in D3 (stage3): monitor_s1_per_solute: 64 rows
+  new in D3 (stage3): monitor_s2_per_solute: 64 rows
+  new in D3 (stage3): tensile_half: 16 rows
+  new in D3 (stage3): tensile_half_manifest_flag: 16 rows

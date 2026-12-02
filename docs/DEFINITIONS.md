@@ -1,10 +1,13 @@
-# disegreg -- definitions (sets D1 and D2)
+# disegreg -- definitions (sets D1, D2 and D3)
 
 - **D1**, rev. 4 of 2026-11-24: final, released with disegreg v0.1.0 (and v0.1.1, same numbers). Sections 1-11.
 - **D2**, rev. 3 of 2026-11-26 (Erik): D1 rev. 4 UNCHANGED + sections 12-17 (McLean core sites, hysteresis criterion, error of
   Gamma vs x_bc, bulk-control acceptance, along-line spectrum, diagnostic-(iv) status). Every D1 quantity is defined and computed identically in D2
   (D2.yaml repeats every D1 parameter value for value; tests/test_definitions.py, tests/test_manifest_stage2.py). Released
   with disegreg v0.2.0 (27 Nov 2026). Lines in sections 1-11 marked [D2] only point to the new sections.
+- **D3**, rev. 1 of 2026-12-02 (Erik): D2 rev. 3 UNCHANGED + sections 18-25 (cell strain of the single-dislocation
+  cells: per-half far field, reference roles, same-box control, Delta_eff, Gamma vs the local half, supersaturation flag,
+  per-half order monitor, tensile half). Every D1/D2 quantity is computed identically in D3. Default from disegreg v0.3.0.
 
 Every number produced by `disegreg` carries the tool version (git hash) AND the definition-set label (D1, D2, ...).
 A change to anything in this file creates a new label; the paper's Methods section quotes the label it used.
@@ -357,7 +360,140 @@ Question: does the core hold a continuous line state (solute spread evenly along
 
 ---
 
-# [PROPOSAL v0.2] -- open proposals, NOT part of D1 or D2
+# Definition set D3 (rev. 1, 2 Dec 2026): D2 rev. 3 + sections 18-25 (cell strain of the single-dislocation cells)
+Decided by Erik on 2 Dec 2026 (17:24 CET) from the change request
+`~/Desktop/SIMULATIONS/HANDOFF_2026-12-02_disegreg-D3-cell-strain-change-request_from-CELL-STRAIN.md` (items R1-R8), each as
+proposed by the disegreg session (D3-1 ... D3-9). Sections 1-17 above are D3 too, unchanged: every D1 and D2 quantity is
+defined and computed identically (D3.yaml repeats every D2 parameter value for value; tests/test_definitions.py,
+tests/test_cellstrain.py). Parameter values: `disegreg/definitions/D3.yaml` (sections cell_strain, reference_roles,
+bulk_control_samebox, order_monitor). Default definition set from disegreg v0.3.0 (D1 and D2 stay selectable).
+
+Abbreviations: NPT = fixed pressure (here 0 bar, stress-free), NVT = fixed volume; x_coex = solute fraction of the bulk at
+coexistence; logit(x) = ln(x / (1 - x)) (the quantity a stress or a chemical-potential shift moves linearly, see 18).
+
+## Why: the strain built into the single-dislocation cells (facts of 2 Dec, CELL-STRAIN session notes)
+- The cells are periodic along the glide direction Y with the AVERAGE period L0 - b_e/2 of the two half crystals (b_e = edge
+  component of b). The half that lacks one b_e-thick slab is stretched by about +b_e/(2 L_y), the other half compressed by the
+  same amount (edge cell +-0.50 %, 60 deg +-0.43 %, 30 deg +-0.25 %, screw 0). The stress is biaxial in the glide plane
+  (normal stress ~ 0) and changes sign at the glide plane; it is the field of the periodic row of image dislocations and
+  falls only as 1/L. A solute larger than the host goes to the tensile half (Zhou Au edge: x_up / x_low ~ 2.6).
+- Within ~20-30 A of the line the stress is that of an isolated dislocation (core and fault unaffected); the artefact is
+  the FAR FIELD, which is no longer one clean reference composition.
+- Independently, a cell held at fixed volume at a lattice parameter different from the stress-free one carries a UNIFORM
+  offset (large only for the old Zhou runs). Short 8788-atom isotherms are 2.5-4 % low near coexistence (Mendelev Nb).
+
+## 18. Per-half far field and the symmetric far field c_B* (R1; D3-1)
+- Half of an atom: lower if z < z_gp, upper if z >= z_gp (z_gp as in section 3.4). The far-field regions B and O of
+  section 4 are split by half, WITHOUT the atoms of a band around the glide plane: B- = B with z < z_gp - w, B+ = B with
+  z >= z_gp + w; likewise O-, O+. The band |z - z_gp| < w stays in B (and O): sections 4-6 are unchanged.
+  w = 20 A (parameter `cell_strain.band_half_width`). Near the glide plane, between the image dislocations, the image field
+  oscillates along Y; the band keeps those atoms out of the half averages. The regression reports w = 0 alongside (a copy
+  of D3.yaml with w = 0, its own label), so the size of the band effect is visible.
+- Per snapshot: N, N_sol and c of B-, B+, O-, O+; the half ratio c_B+ / c_B- and ln(c_B+ / c_B-); the logit difference
+  logit(c_B+) - logit(c_B-); and the SYMMETRIC far field c_B*, defined by
+      logit(c_B*) = [logit(c_B-) + logit(c_B+)] / 2.
+  A strain that shifts the two halves by +-delta (in units of kT, a shift of the local chemical potential) moves
+  logit(c) by +-delta, so c_B* cancels the antisymmetric half strain to first order at ANY concentration; in the dilute
+  limit it is the geometric mean sqrt(c_B- c_B+) (difference: -0.2 % at x = 0.02, -1.4 % at x = 0.13, -2.0 % at x = 0.20
+  for delta = 0.5). NaN if c_B- or c_B+ is 0 or 1 (logit undefined).
+- These are diagnostics of the cell, never reference compositions (section 19).
+
+## 19. Reference composition and the role of each reference (R2; D3-2; supersedes the ORDER of section 5)
+Every reference keeps being computed as in sections 5 and 15 (the numbers of D2 do not change); what D3 adds is the ROLE of
+each reference in the tables (column `role` for Gamma under r, and the new column `ref_flag`):
+1. x_bc of an accepted STRESS-FREE bulk control at the same dmu and T (cell_type bulk_control: fixed pressure 0 bar or
+   otherwise stress-free; section 15 rules unchanged) = the PRIMARY reference: Gamma(20 A) vs x_bc has role headline,
+   Gamma(40 A) check, other R curve.
+2. Without such a control: x_iso is the primary reference, flagged in `ref_flag` as "short-isotherm reference (bias near
+   coexistence, D3 section 19)" -- short SGC isotherms are 2.5-4 % low near coexistence (Mendelev Nb, 2 Dec).
+3. c_B (and c_B*, c_B-, c_B+) is NEVER a reference: the Gamma, E and alpha rows vs c_B are still written (identical to D2)
+   but carry role "diagnostic". Reported as checks of the cell:
+   - c_B* / x_ref = "uniform cell-offset check" (1 = no uniform offset), quantity `cell_offset_check`, for every reference;
+   - c_B+ / c_B- = "half-strain check", quantity `half_ratio_B` (section 18).
+- With an accepted x_bc, the rows vs x_iso also carry role "diagnostic". A rejected x_bc stays `x_bc_diagnostic` (section 15).
+- The same-box control (section 20) is a secondary reference: role "reference_check" for its Gamma rows.
+- The ACE Ni-Cu rule of section 5 stays: no ACE Ni-Cu enrichment in the paper before its bulk control.
+- Stage 4 (section 9, D2 sections 12-14) is unchanged; its rows vs a diagnostic reference carry role "diagnostic".
+
+## 20. Same-box bulk control (R3; D3-3)
+- cell_type `bulk_control_samebox`: a cell WITHOUT dislocation held at fixed volume at the same lattice parameter and with
+  the same z faces as the dislocation runs (e.g. Ni-Nb thread 11 "FULL": perfect Ni in the d0 cell box, NVT at a(x, T),
+  same (111) boundary layers). It carries any UNIFORM cell offset of the runs, but no half strain, so enrichments against
+  it cancel a uniform offset to first order. A run names it in the manifest field `bulk_control_samebox`.
+- Accepted only if ALL of: the section-15 rules (run length >= 0.95 x the run's, swap rate within 10 %, >= 100 solute
+  atoms in its interior, same dmu and T); the same a_cell as the run within 1e-5 A; the same z_boundary (fixed / free).
+  [The box vectors themselves are NOT compared: a dislocation-free crystal cannot have the dislocation cell's period
+  L0 - b_e/2 or its tilt b_s/2, and one control serves all four characters. Erik, 2 Dec 17:28.]
+- Its window-mean interior solute fraction x_sb is reported as reference `x_sb` with role "reference_check"; never a
+  headline; not used for diagnostic (iv) (it carries the offset stress) and not used by Stage 4. Not accepted:
+  `x_sb_diagnostic`, role "diagnostic".
+
+## 21. Effective offset Delta_eff (R4; D3-4)
+- Delta_eff = Delta + ln(c_B* / x_bc), from the window means of c_B* and of the accepted x_bc; error from the two SEMs in
+  quadrature (relative). Stage-3 quantity `Delta_eff` (ref x_bc); the manifest Delta stays unchanged, and so does the
+  dmu_coex it is based on (manifest field dmu_coex_source names the coexistence line, e.g. Zhou vs D0_19).
+- This is the DILUTE-LIMIT formula (x proportional to exp(dmu / kT)); rows where c_B* or x_bc exceeds 0.05 are flagged
+  (`Delta_eff_nondilute` = 1). Figures state whether they use Delta or Delta_eff.
+- Without an accepted x_bc there is no Delta_eff.
+
+## 22. Gamma(R) against the local half (R5; D3-5)
+- For R >= 40 A (`cell_strain.local_half_min_radius`) an extra variant
+      Gamma_half(R) = [N_sol(r < R) - c_B- N_lower(r < R) - c_B+ N_upper(r < R)] / L_x,
+  each atom counted against the far field of its own half (lower / upper by the sign of z - z_gp, no band), with the
+  snapshot's own c_B- and c_B+ (as c_B in section 5). Quantity `Gamma`, ref `c_B_half`, role "half_variant", under r and
+  r_dxa. Gamma(R <= 20 A) is not affected by the half strain (section "Why") and has no such variant.
+- Stored per snapshot for every R: the per-half counts N_inside_lower / _upper, N_sol_inside_lower / _upper.
+
+## 23. Supersaturation flag of the far field (R6; D3-6)
+- Manifest fields (optional): x_coex (solute fraction of the bulk at coexistence at this T, on the same coexistence line
+  as dmu_coex), x_coex_error, x_coex_source.
+- Per run: the LARGER of the window means of c_B- and c_B+ (whichever half; no sign convention) is compared with x_coex,
+  sigma = sqrt(SEM^2 + x_coex_error^2): "below" if c < x_coex - 2 sigma, "ABOVE" if c > x_coex + 2 sigma, else
+  "within uncertainty". Column `far_field_vs_coex` of the results table; "not tested (no x_coex in the manifest)" without it.
+
+## 24. Per-half order monitor (R7; D3-7; promotes the core of [PROPOSAL v0.2] P5)
+- Sub-regions: B-, B+ (section 18) and the bands 20 <= |z - z_gp| < 40 A on either side, G- (lower) and G+ (upper)
+  (interior atoms of every structure label; parameter `order_monitor.band`). [The decision named "the band 20-40 A"; it is
+  reported per half because the monitor is about the half asymmetry.]
+- Per snapshot and sub-region: N, N_sol, c; solute 1st and 2nd neighbours per solute atom (section 7 shells); the largest
+  1st-shell solute cluster with an atom in the sub-region; the number of L1_2-like nuclei.
+- L1_2-like nucleus (P5's ordered solute and domain, without its optional border and without the equivalent diameter, which
+  stay [PROPOSAL v0.2] P5): a solute atom is ORDERED if it has 0 solute 1st neighbours and >= 4 of its 6 2nd neighbours are
+  solute; ordered atoms connected by 2nd-shell bonds form a nucleus if there are >= 4 of them. A nucleus belongs to the
+  sub-region of the majority of its atoms (none if the majority lies outside the sub-regions). Also reported: the fraction
+  of the sub-region's solute atoms that are ordered.
+- Trigger thresholds (e.g. Ni-Al thread 06's fallback) belong to the projects, not to disegreg.
+
+## 25. Which half is tensile; provenance (R8; D3-8)
+- Primary (no sign convention): the half that lacks the b_e slab has FEWER atoms per (111) layer. Interior atoms with
+  |z - z_gp| > 15 A (`cell_strain.layer_min_distance`) are grouped into (111) layers per half (sorted z, a new layer at
+  every gap > 0.3 a/sqrt(3)); the outermost layer of each half's list is dropped (it may be cut by the excluded region X);
+  per half the MEDIAN atom count per layer. Tensile half = the half with the smaller median ("upper" / "lower"); "none" if
+  the two medians differ by less than 1 atom (screw). Reported per snapshot: the two medians, their relative difference
+  (n_lower - n_upper) / mean, and, with the frame, the expected |b_y| / L_y from the DXA total Burgers vector (b_y = its
+  component along the glide direction Y in the simulation frame) and the sign of b_y.
+- Optional manifest field `tensile_half` (upper | lower | none, e.g. from the cell builder): a disagreement with the layer
+  count is flagged. The relation between the sign of the DXA b_y and the tensile half is recorded, not assumed.
+- Provenance of every D3 output: definition label D3, z_gp (value and source), the tensile half and how it was found.
+
+## Revision log of D3
+- rev. 1 (2 Dec 2026, Erik, 17:24 CET): sections 18-25 from R1-R8 of the CELL-STRAIN change request, each as proposed
+  (D3-1 ... D3-9): band w = 20 A with a w = 0 comparison in the regression; reference roles (x_bc headline, x_iso flagged,
+  c_B diagnostic); same-box control as check reference; Delta_eff with the dilute flag; Gamma_half for R >= 40 A;
+  far-field supersaturation flag on the larger half; per-half order monitor with the core of P5 promoted; tensile half
+  from the layer counts. Added by the disegreg session (no value of Erik's changed): c_B* as the LOGIT mean (= the geometric
+  mean of the change request in the dilute limit); the bands G-, G+ reported per half.
+  Same day, section 20: the proposed rule "box vectors equal within 1e-4 A" replaced by "same a_cell within 1e-5 A and
+  same z_boundary" -- the Ni-Nb FULL controls use the d0 box for all four characters, and no dislocation-free crystal can
+  have the dislocation cell's box (Erik 17:28: ok).
+  Observed the same day (preview on the M5's cached snapshots, regression/results/d3-preview/; no rule changed): in all 13
+  non-screw cells (Mendelev Nb, Lee-Shim Cu; d30, d60, d90) the layer counts give the UPPER half as tensile, their
+  relative difference equals |b_y| / L_y to 3-4 digits (0.50 / 0.87 / 1.00 %), and b_y of the DXA total Burgers vector
+  (line sense +X) is POSITIVE; screw cells: equal counts, b_y = 0.
+
+---
+
+# [PROPOSAL v0.2] -- open proposals, NOT part of D1 or D2 (D3 section 24 took over P5's ordered solute and nucleus)
 P1-P4 became sections 12-16 of D2 on 25 Nov (see above). Still open: P5 (ordered domains) and P6 (the diagnostic-(iv) test).
 Every number that depends on them carries `status = proposal` in the output tables, and the results table refuses such a
 number for role "headline". Parameter values of P5: `disegreg/definitions/proposals_v0.2.yaml` (label P-v0.2); P6 is text

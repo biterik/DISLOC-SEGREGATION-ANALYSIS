@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import alongline, composition, domains, frame, order, regions
+from . import alongline, cellstrain, composition, domains, frame, order, regions
 from .cache import STRUCTURE_CODES, Snapshot
 from .frame import SHOCKLEY
 from .geometry import line_coverage, line_distances
@@ -49,7 +49,8 @@ class Stage2Result:
 
 
 def analyse_snapshot(snap: Snapshot, definitions, a_cell: float, z_gp=None, x_ref=None, frame_matrix=None,
-                     workers: int = -1, keep_arrays: bool = False, c_B_ref: bool = False, proposals=None) -> Stage2Result:
+                     workers: int = -1, keep_arrays: bool = False, c_B_ref: bool = False, proposals=None,
+                     manifest_tensile: str | None = None) -> Stage2Result:
     """All Stage-2 quantities of one snapshot.
 
     a_cell : lattice parameter the cell was built with (manifest), for the neighbour-shell cut-offs.
@@ -62,6 +63,9 @@ def analyse_snapshot(snap: Snapshot, definitions, a_cell: float, z_gp=None, x_re
              definition set only. With them, the proposal quantities are added (status proposal in the results table):
              ordered-domain sizes (P5). The along-line core spectrum (D2 section 16, was P4) comes from the definition set
              itself: computed with D2, not with D1.
+    manifest_tensile : the manifest's optional ``tensile_half`` (D3 section 25), checked against the layer counts.
+    With D3 (``cell_strain`` in the definition set) the cell-strain quantities of sections 18, 22, 24, 25 are added
+    (cellstrain.py); every D1/D2 record stays the same.
     """
     t0 = time.perf_counter()
     res = Stage2Result()
@@ -196,6 +200,25 @@ def analyse_snapshot(snap: Snapshot, definitions, a_cell: float, z_gp=None, x_re
         res.add("cluster_mean_size", cb.mean_size[k], region=code)
         res.add("cluster_frac_isolated", cb.frac_isolated[k], region=code)
         res.add("cluster_max_size", cb.max_size[k], region=code)
+    # ---- D3 sections 18, 22, 24, 25: cell strain of the single-dislocation cell (not in D1, D2)
+    if "cell_strain" in definitions.params:
+        cs, om = definitions["cell_strain"], definitions["order_monitor"]
+        z = pos[:, 2]
+        halves = cellstrain.half_records(z, gp.z_gp, codes, solute, cs, res.add)
+        interior = codes != regions.code_index("X")
+        cellstrain.gamma_half_records(z, gp.z_gp, solute, {"r": ld.r, "r_dxa": ld.r_dxa}, interior, radii,
+                                      halves["B-"], halves["B+"], L, float(cs["local_half_min_radius"]), res.add)
+        mcodes = cellstrain.monitor_codes(z, gp.z_gp, codes, excluded, float(cs["band_half_width"]), om["band"])
+        nuc = cellstrain.l12_nuclei(solute, nc, sh, int(om["max_solute_1st"]), int(om["min_solute_2nd"]),
+                                    int(om["min_nucleus_solute"]))
+        cellstrain.monitor_records(mcodes, solute, nc, size, nuc, res.add)
+        lc = cellstrain.layer_counts(z, gp.z_gp, interior, a_cell, float(cs["layer_min_distance"]),
+                                     float(cs["layer_gap_fraction"]), float(cs["layer_min_difference"]))
+        b_y = None
+        if frame_matrix is not None and np.all(np.isfinite(res.info.get("b_total_crystal_a", [np.nan]))):
+            b_y = float(np.asarray(frame_matrix, float)[1] @ np.asarray(res.info["b_total_crystal_a"], float)) * a_cell
+        res.info.update(cellstrain.tensile_records(lc, res.add, b_y, float(cell.H[1, 1]), manifest_tensile))
+        res.info.update(c_B_lower=halves["B-"], c_B_upper=halves["B+"], c_Bstar=halves["c_Bstar"])
     # ---- [PROPOSAL v0.2] P5: ordered-domain sizes
     if proposals is not None and "ordered_domains" in proposals.params:
         po = proposals["ordered_domains"]

@@ -60,7 +60,7 @@ class Run:
 
     @property
     def is_bulk_control(self) -> bool:
-        return self.manifest.get("cell_type", "dislocation") == "bulk_control"
+        return self.manifest.get("cell_type", "dislocation") in ("bulk_control", "bulk_control_samebox")
 
     @property
     def family(self) -> str:
@@ -80,8 +80,14 @@ class Run:
         return (float(r["mean"]), float(r["sem"])) if r else (float("nan"), float("nan"))
 
     def refs(self) -> list[str]:
-        # a diagnostic-only reference (x_bc of a bulk control that was not accepted) is not a reference for Stage 4
-        return sorted({k[3] for k in self.rows if k[0] == "x_ref" and k[3] and not k[3].endswith("_diagnostic")})
+        # a diagnostic-only reference (x_bc of a bulk control that was not accepted) is not a reference for Stage 4;
+        # nor is the same-box control (D3 section 20)
+        return sorted({k[3] for k in self.rows if k[0] == "x_ref" and k[3] and not k[3].endswith("_diagnostic")
+                       and k[3] != "x_sb"})
+
+    def ref_role(self, ref: str) -> str:
+        """D3 section 19: role of a reference of this run ("" for tables of D1, D2)."""
+        return (self.stage3.get("ref_roles") or {}).get(ref, "")
 
     def x_ref(self, ref: str):
         """(x_ref, its error) for one reference, as used by the Stage-3 Gamma of this run."""
@@ -285,5 +291,11 @@ def stage4(runs, definitions, site_cores: dict | None = None, gamma_radii=(20.0,
             rows += mclean_rows(key, rs, sc[0], sc[1], sc[2])
         if bc.get("propagate_x_ref_error", False):
             rows += xbc_error_rows(key, rs, gamma_radii)
+        # D3 section 19: a row against a reference that is diagnostic in every run it uses carries role "diagnostic"
+        by_id = {r.run_id: r for r in rs}
+        for row in rows:
+            ids = [i for i in str(row.get("runs", "")).split("|") if i in by_id]
+            if ids and row.get("ref") and all(by_id[i].ref_role(row["ref"]) == "diagnostic" for i in ids):
+                row["role"] = "diagnostic"
     check_headline_status(rows)
     return rows

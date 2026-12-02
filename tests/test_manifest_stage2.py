@@ -112,7 +112,7 @@ def synthetic_snapshot(seed=0):
 
 def test_stage2_synthetic_end_to_end():
     snap, cell, pos, r_true, solute, z0 = synthetic_snapshot()
-    d = load_definitions()
+    d = load_definitions("D2")   # sections 1-17; the D3 additions: tests/test_cellstrain.py
     x_ref = 0.01
     res = analyse_snapshot(snap, d, A, z_gp=z0 + 0.5, x_ref=x_ref, keep_arrays=True)
     assert res.info["mode"] == "polyline" and res.info["f_cov"] == 1.0 and res.info["f_shockley"] == 1.0
@@ -147,7 +147,7 @@ def test_stage2_synthetic_end_to_end():
 
 def test_stage2_without_x_ref_and_without_z_gp():
     snap, *_ = synthetic_snapshot()
-    res = analyse_snapshot(snap, load_definitions(), A)
+    res = analyse_snapshot(snap, load_definitions("D2"), A)   # D3 adds Gamma vs c_B_half also without x_ref
     q = {r["quantity"] for r in res.records}
     assert "Gamma" not in q and "E" not in q and "alpha1_xref" not in q and "N_sol_inside" in q
     assert res.info["z_gp_source"] == "lines" and res.info["z_gp_flag"]

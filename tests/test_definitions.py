@@ -39,7 +39,7 @@ def test_unknown_label():
 
 def test_cli_version(capsys):
     assert main(["version"]) == 0
-    assert "definition set D2" in capsys.readouterr().out
+    assert "definition set D3" in capsys.readouterr().out
 
 
 def test_d2_is_d1_plus_new_sections():
@@ -47,7 +47,7 @@ def test_d2_is_d1_plus_new_sections():
     import yaml
 
     d1, d2 = load_definitions("D1"), load_definitions("D2")
-    assert d2.label == "D2" and d2["extends"] == "D1" and available() == ["D1", "D2"]
+    assert d2.label == "D2" and d2["extends"] == "D1" and available() == ["D1", "D2", "D3"]
     for k, v in d1.params.items():
         if k not in ("label", "status"):
             assert d2[k] == v, k                                   # every D1 parameter, value for value
@@ -72,8 +72,8 @@ def test_d2_is_d1_plus_new_sections():
     assert hashlib.sha256(raw).hexdigest() == d1.sha256 and yaml.safe_load(raw)["label"] == "D1"
 
 
-def test_default_is_d2():
+def test_default_is_d3():
     from disegreg.definitions import DEFAULT_LABEL, label_number
 
-    assert DEFAULT_LABEL == "D2" and load_definitions().label == "D2"
+    assert DEFAULT_LABEL == "D3" and load_definitions().label == "D3"   # Erik 2 Dec 2026 (D3-9)
     assert label_number("D2") == 2 and label_number("D10") == 10 and label_number("P-v0.2") is None

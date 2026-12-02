@@ -33,9 +33,11 @@ DEFINED_SINCE: dict[str, int] = {}
 
 def _register_proposals():
     from .alongline import QUANTITIES as alongline_q  # D2 section 16 (was P4)
+    from .cellstrain import QUANTITIES as cellstrain_q  # D3 sections 18-25
     from .domains import QUANTITIES as domain_q        # P5, still a proposal
 
     DEFINED_SINCE.update({q: 2 for q in alongline_q})
+    DEFINED_SINCE.update({q: 3 for q in cellstrain_q})
     PROPOSAL_QUANTITIES.update(domain_q)
 
 
@@ -142,14 +144,22 @@ def read_table(path) -> list[dict]:
 
 
 # ------------------------------------------------------------------------------------------ headline, check, paper hold
-def gamma_role(quantity, region, basis, headline_radius: float, check_radius: float, ref: str = "") -> str:
+def gamma_role(quantity, region, basis, headline_radius: float, check_radius: float, ref: str = "",
+               ref_roles: dict | None = None) -> str:
     """headline = Gamma(20 A), check = Gamma(40 A), curve = any other R; only for Gamma under r (DEFINITIONS 6).
     A diagnostic-only reference (x_bc of a bulk control that was not accepted, ref "..._diagnostic") is never headline or
-    check: role "diagnostic"."""
+    check: role "diagnostic".
+    D3 (section 19; ``ref_roles`` from the Stage-3 provenance): only the PRIMARY reference gets headline / check / curve;
+    a secondary reference (same-box control) "reference_check", c_B and any other reference "diagnostic", the local-half
+    variant (section 22) "half_variant"."""
     if quantity != "Gamma" or basis != "r":
         return ""
     if str(ref).endswith("_diagnostic"):
         return "diagnostic"
+    if ref_roles:
+        rr = ref_roles.get(ref, "diagnostic")
+        if rr != "primary":
+            return rr
     if region == f"{float(headline_radius):g}":
         return "headline"
     if region == f"{float(check_radius):g}":
@@ -171,14 +181,15 @@ def paper_hold(manifest_data: dict, rules) -> str:
     return ""
 
 
-def gamma_curve(stage3_rows, headline_radius: float, check_radius: float) -> list[dict]:
+def gamma_curve(stage3_rows, headline_radius: float, check_radius: float, ref_roles: dict | None = None) -> list[dict]:
     """Gamma(R) per run from the Stage-3 rows: one row per (basis, ref, R), R ascending."""
     out = []
     for r in stage3_rows:
         if r["quantity"] != "Gamma":
             continue
         out.append({"run_id": r["run_id"], "R": float(r["region"]), "basis": r["basis"], "ref": r["ref"],
-                    "role": gamma_role("Gamma", r["region"], r["basis"], headline_radius, check_radius, r["ref"]),
+                    "role": gamma_role("Gamma", r["region"], r["basis"], headline_radius, check_radius, r["ref"],
+                                       ref_roles),
                     "mean": r["mean"], "sem": r["sem"], "n_samples": r["n_samples"], "flat": r["flat"],
                     "definition_set": r["definition_set"], "tool_version": r["tool_version"]})
     return sorted(out, key=lambda r: (r["basis"], r["ref"], r["R"]))
@@ -188,7 +199,8 @@ def gamma_curve(stage3_rows, headline_radius: float, check_radius: float) -> lis
 RESULTS_COLUMNS = ("project", "run_id", "potential", "host", "solute", "character", "temperature", "delta", "start_type",
                    "quantity", "region", "basis", "ref", "role", "value", "error", "n_samples", "flat", "flat_rev3_sem",
                    "run_converged", "window_fraction", "drift_criterion", "check_required", "paper_flag", "bulk_control",
-                   "x_ref_source", "definition_set", "tool_version", "status", "diagnostic_iv")
+                   "x_ref_source", "definition_set", "tool_version", "status", "diagnostic_iv",
+                   "ref_flag", "far_field_vs_coex", "tensile_half")   # last three: D3 (empty for D1, D2)
 RUN_FIELDS = {"project": "project", "potential": "potential", "host": "host_element", "solute": "solute_element",
               "character": "character", "temperature": "temperature", "delta": "delta", "start_type": "start_type"}
 
@@ -213,7 +225,8 @@ def collect_runs(stage3_files) -> tuple[list[dict], dict]:
         for r in read_table(f):
             rows.append({**meta, "run_id": r["run_id"], "quantity": r["quantity"], "region": r["region"],
                          "basis": r["basis"], "ref": r["ref"],
-                         "role": gamma_role(r["quantity"], r["region"], r["basis"], hr, cr, r["ref"]),
+                         "role": gamma_role(r["quantity"], r["region"], r["basis"], hr, cr, r["ref"],
+                                            s3.get("ref_roles")),
                          "value": r["mean"], "error": r["sem"], "n_samples": r["n_samples"],
                          "flat": r["flat"], "flat_rev3_sem": r.get("flat_rev3_sem", ""),
                          "run_converged": s3.get("converged", ""), "window_fraction": s3.get("window_fraction", ""),
@@ -221,7 +234,10 @@ def collect_runs(stage3_files) -> tuple[list[dict], dict]:
                          "paper_flag": s3.get("paper_flag", ""), "bulk_control": man.get("bulk_control") or "",
                          "x_ref_source": man.get("x_ref_source", ""), "definition_set": r["definition_set"],
                          "tool_version": r["tool_version"], "status": quantity_status(r["quantity"], r["definition_set"]),
-                         "diagnostic_iv": s3.get("diagnostic_iv", "")})
+                         "diagnostic_iv": s3.get("diagnostic_iv", ""),
+                         "ref_flag": (s3.get("ref_flags") or {}).get(r["ref"], ""),
+                         "far_field_vs_coex": s3.get("far_field_vs_coex", ""),
+                         "tensile_half": s3.get("tensile_half", "")})
         sources.append({"file": str(f), "run_id": man.get("run_id"), "tool_version": prov.get("tool_version"),
                         "manifest": prov.get("manifest")})
     if len(labels) > 1:
