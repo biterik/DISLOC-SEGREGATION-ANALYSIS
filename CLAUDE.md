@@ -139,8 +139,9 @@ analysis package, `disegreg`, used read-only by all simulation projects. Read, i
   144 544 D2 cells; Mendelev x_up/x_low and the layer-count strain reproduce; upper half tensile with DXA b_y > 0 in all 13
   non-screw cells.
 - 3 Dec: part A native on the M5 = preview (0 differences); part B cmmg job 23622041 done (Zhou; 0 differences in 95 776
-  cells), results and discussion regression/results/d3/README.md. v0.3-dev pushed (by Erik). Still open: M5 pytest after the
-  test_bulk_ovito fix (0ce556a), then release v0.3.0 (merge into main, tag, Zenodo DOI, RELEASE-NOTES_v0.3.0.md, README/CITATION) and tell the
+  cells), results and discussion regression/results/d3/README.md. v0.3-dev pushed (by Erik). M5 pytest 175 passed. RELEASED v0.3.0
+  3 Dec (merge eb37077, tag v0.3.0, Zenodo 10.5281/zenodo.24791244); ANNOUNCE_disegreg-v0.3.0_2026-12-03.md in CLAUDE-NOTES.
+  Earlier plan was: release v0.3.0 (merge into main, tag, Zenodo DOI, RELEASE-NOTES_v0.3.0.md, README/CITATION) and tell the
   consumers (handoff section 4: Zhou continuation, Mendelev 07/B2 re-analysis ~5 Dec, Ni-Al 05/06, Ni-Cu 07, TURLO 50/51).
 
 ## Next steps

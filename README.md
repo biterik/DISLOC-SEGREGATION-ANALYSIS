@@ -58,7 +58,8 @@ BSD-3-Clause, see [LICENSE](LICENSE). How to cite: [CITATION.cff](CITATION.cff).
 - v0.2.0 (definition set D2 rev. 3 = D1 rev. 4 unchanged + Stage 4, along-line spectrum, bulk-control rules):
   [10.5281/zenodo.24593811](https://doi.org/10.5281/zenodo.24593811)
 
-- v0.3.0 (definition set D3 rev. 1 = D2 rev. 3 unchanged + cell-strain sections 18-25): DOI follows from Zenodo
+- v0.3.0 (definition set D3 rev. 1 = D2 rev. 3 unchanged + cell-strain sections 18-25):
+  [10.5281/zenodo.24791244](https://doi.org/10.5281/zenodo.24791244)
 
 Cite the DOI of the version you used, together with the definition set label (D1, D2 or D3), so a number can be traced to its code
 and definitions.
