@@ -3,7 +3,11 @@
 All notable changes to `disegreg` are listed here. Versions follow semantic versioning; every release also states
 the definition set (D1, D2, ...) it implements (see docs/DEFINITIONS.md).
 
-## [Unreleased] -- branch v0.3-dev (to become 0.3.0)
+## [Unreleased]
+
+## [0.3.0] - 2026-12-03
+Release notes: docs/RELEASE-NOTES_v0.3.0.md. Regression on real runs: regression/results/d3/ (M5: Mendelev Nb, Lee-Shim Cu;
+cmmg job 23622041: Zhou Au) -- every D2 number unchanged (240 320 cells).
 **New definition set D3** (rev. 1, Erik 2 Dec 2026, 17:24 / 17:28): D2 rev. 3 unchanged + sections 18-25 of
 docs/DEFINITIONS.md -- the strain built into the single-dislocation cells (change request
 HANDOFF_2026-12-02_disegreg-D3-cell-strain-change-request_from-CELL-STRAIN.md, items R1-R8). D3 is the default; D1 and D2
@@ -37,7 +41,7 @@ stay selectable and give unchanged numbers.
   data (regression/results/d3-preview/): 144 544 D2 cells identical under D3; Mendelev x_up/x_low and the layer-count
   strain reproduce the projects' numbers.
 ### Changed
-- Default definition set D3 (`DEFAULT_LABEL`); version 0.3.0.dev0. Tests that pin D1/D2 behaviour use `load_definitions("D2")`.
+- Default definition set D3 (`DEFAULT_LABEL`). Tests that pin D1/D2 behaviour use `load_definitions("D2")`.
 
 ## [0.2.0] - 2026-11-27
 Release notes: docs/RELEASE-NOTES_v0.2.0.md. **New definition set D2** (rev. 3, 25/26 Nov, Erik): D1 rev. 4 unchanged +
