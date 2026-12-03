@@ -138,8 +138,9 @@ analysis package, `disegreg`, used read-only by all simulation projects. Read, i
 - Preview (Stage 2 only, on the M5's cached Stage-1 data, from the VM): regression/results/d3-preview/ -- 0 differences in
   144 544 D2 cells; Mendelev x_up/x_low and the layer-count strain reproduce; upper half tensile with DXA b_y > 0 in all 13
   non-screw cells.
-- Waiting for Erik: docs/REGRESSION_D3.md part A (native M5 run) and part B (git push of v0.3-dev, then the Zhou job on
-  cmmg); then release v0.3.0 (merge into main, tag, Zenodo DOI, RELEASE-NOTES_v0.3.0.md, README/CITATION) and tell the
+- 3 Dec: part A native on the M5 = preview (0 differences); part B cmmg job 23622041 done (Zhou; 0 differences in 95 776
+  cells), results and discussion regression/results/d3/README.md. v0.3-dev pushed (by Erik). Still open: M5 pytest after the
+  test_bulk_ovito fix (0ce556a), then release v0.3.0 (merge into main, tag, Zenodo DOI, RELEASE-NOTES_v0.3.0.md, README/CITATION) and tell the
   consumers (handoff section 4: Zhou continuation, Mendelev 07/B2 re-analysis ~5 Dec, Ni-Al 05/06, Ni-Cu 07, TURLO 50/51).
 
 ## Next steps
