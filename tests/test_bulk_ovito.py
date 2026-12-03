@@ -65,7 +65,9 @@ def test_bulk_control_feeds_x_bc_automatically(tmp_path):
     assert main(["manifest", "check", str(fb), str(fd)]) == 0
     out = tmp_path / "out"
     # the dislocation manifest first on the command line: the bulk control is still analysed first
-    assert main(["analyse", str(fd), str(fb), "--out", str(out), "--cache", str(tmp_path / "cache")]) == 0
+    # D2 sections 15-17 are tested here (pinned to D2; D3, the default since v0.3, adds tests/test_cellstrain.py)
+    assert main(["analyse", str(fd), str(fb), "--out", str(out), "--cache", str(tmp_path / "cache"),
+                 "--definitions", "D2"]) == 0
     s3b = {(r["quantity"], r["region"]): r for r in read_table(out / "BULK_stage3_D2.csv")}
     n_win = s3b[("c", "interior")]["n_samples"]
     x_bc = float(np.mean(x_steps[-n_win:]))   # window mean (Stage 3 picks the final stretch)
@@ -99,7 +101,7 @@ def test_bulk_control_feeds_x_bc_automatically(tmp_path):
     assert {r["quantity"] for r in allrows if r["status"] == "proposal"} >= {"domain_n"}
     assert {r["status"] for r in allrows if r["quantity"] == "alongline_S"} == {"definition"}      # D2 section 16
     # a bulk control with too few solute atoms (DEFINITIONS 5, 2b): x_bc only as a diagnostic, x_iso stays the reference
-    defs = load_definitions()
+    defs = load_definitions("D2")
     params = {**defs.params, "reference": {**defs.params["reference"], "min_solute_in_bulk_control": 10 ** 6}}
     strict = tmp_path / "strict.yaml"
     strict.write_text(yaml.safe_dump({**params, "label": "D2"}))
@@ -113,7 +115,8 @@ def test_bulk_control_feeds_x_bc_automatically(tmp_path):
     fd_fast = tmp_path / "run_fast.yaml"
     fd_fast.write_text(yaml.safe_dump({**md, "swap_attempts_per_atom_per_step": 0.0125}))
     out4 = tmp_path / "out4"
-    assert main(["analyse", str(fd_fast), "--out", str(out4), "--bulk-dir", str(out), "--cache", str(tmp_path / "cache")]) == 0
+    assert main(["analyse", str(fd_fast), "--out", str(out4), "--bulk-dir", str(out), "--cache", str(tmp_path / "cache"),
+                 "--definitions", "D2"]) == 0
     prov4 = json.loads((out4 / "RUN_stage3_D2.csv.provenance.json").read_text())
     assert prov4["x_bc"]["accepted"] is False and "swap rate differs" in prov4["x_bc"]["reasons"][0]
     assert "no bulk control" in prov4["reference_rule"] and "swap rate differs" in prov4["reference_rule"]
@@ -157,7 +160,7 @@ def test_missing_bulk_control_table_is_reported(tmp_path, capsys):
     fd = tmp_path / "run.yaml"
     fd.write_text(yaml.safe_dump(md))
     out = tmp_path / "out"
-    assert main(["analyse", str(fd), "--out", str(out), "--cache", str(tmp_path / "cache")]) == 0
+    assert main(["analyse", str(fd), "--out", str(out), "--cache", str(tmp_path / "cache"), "--definitions", "D2"]) == 0
     assert "analyse it first" in capsys.readouterr().out
     prov = json.loads((out / "RUN_stage2_D2.csv.provenance.json").read_text())
     # ACE Ni-Cu that names a bulk control without having its x_bc yet stays held back (v0.2)
