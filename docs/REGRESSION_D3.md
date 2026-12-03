@@ -11,16 +11,22 @@ A preview of part A ran on 2 Dec from the M5's cached Stage-1 data (regression/r
 
 ## A. M5 -- Mendelev Nb (12 runs) and Lee-Shim Cu (4 runs), latest snapshot on the Mac (~2 minutes)
 
-App: Terminal on the M5. Copy each block as it is.
+App: Terminal on the M5. Copy each block as it is. (No comments after the commands: zsh would pass them on as arguments.)
 
 ```bash
 cd /Users/e.bitzek/DEVEL/DISLOC-SEGREGATION-ANALYSIS
-git status                       # first line must read: On branch v0.3-dev
-conda activate disegreg          # the environment of v0.1 / v0.2 (OVITO 3.17.2)
-pip install --no-deps -e /Users/e.bitzek/DEVEL/DISLOC-SEGREGATION-ANALYSIS     # makes sure the env uses THIS folder
-disegreg version                 # disegreg 0.3.0.dev0  definition set D3 (rev. 1 ...)
-python -m pytest -q              # ends with "... passed" and no "failed" (158 tests run without OVITO; more with it)
+git status
+conda activate disegreg
+pip install --no-deps -e /Users/e.bitzek/DEVEL/DISLOC-SEGREGATION-ANALYSIS
+disegreg version
+python -m pytest -q
 ```
+What each line does / shows:
+- `git status`: first line must read: On branch v0.3-dev
+- `conda activate disegreg`: the environment of v0.1 / v0.2 (OVITO 3.17.2)
+- `pip install --no-deps -e /Users/e.bitzek/DEVEL/DISLOC-SEGREG`: makes sure the env uses THIS folder
+- `disegreg version`: disegreg 0.3.0.dev0  definition set D3 (rev. 1 ...)
+- `python -m pytest -q`: ends with "... passed" and no "failed" (158 tests run without OVITO; more with it)
 
 ```bash
 python /Users/e.bitzek/DEVEL/DISLOC-SEGREGATION-ANALYSIS/regression/d3/run_d3_regression.py mac \
@@ -48,8 +54,10 @@ What you should see:
 The branch must first be on GitHub. App: Terminal on the M5:
 ```bash
 cd /Users/e.bitzek/DEVEL/DISLOC-SEGREGATION-ANALYSIS
-git push -u origin v0.3-dev      # creates the branch v0.3-dev on GitHub (main is not touched)
+git push -u origin v0.3-dev
 ```
+What each line does / shows:
+- `git push -u origin v0.3-dev`: creates the branch v0.3-dev on GitHub (main is not touched)
 Then in the Terminal logged in to cmmg (login node; only git and sbatch here):
 ```bash
 cd /cmmc/ptmp/$USER/DISLOC-SEGREGATION-ANALYSIS
