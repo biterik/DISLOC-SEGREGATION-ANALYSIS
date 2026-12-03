@@ -65,7 +65,17 @@ FIELDS = {
     "n_atoms": (False, int, "number of atoms in the cell; required for a bulk control (D2 section 15: its size is recorded)"),
     "swap_attempts_per_atom_per_step": (False, (int, float), "MC swap attempts per atom per MD step; required for a bulk "
                                         "control and for a run naming one (D2 section 15)"),
+    # v0.3 (definition set D3; optional, schema 1 unchanged)
+    "bulk_control_samebox": (False, (str, type(None)), "run id of a same-box control: no dislocation, fixed volume at the "
+                             "same a_cell and z faces (D3 section 20); a secondary reference x_sb"),
+    "x_coex": (False, (int, float), "solute fraction of the bulk at coexistence at this T, same coexistence line as "
+               "dmu_coex (D3 section 23)"),
+    "x_coex_error": (False, (int, float), "uncertainty of x_coex"),
+    "x_coex_source": (False, str, "where x_coex comes from (required if x_coex is given)"),
+    "tensile_half": (False, str, "which half crystal is under tension (from the cell builder), checked against the "
+                     "layer counts (D3 section 25)"),
 }
+BULK_TYPES = ("bulk_control", "bulk_control_samebox")
 # not required in a bulk-control manifest (no line, no glide plane, no reference of its own)
 NOT_REQUIRED_FOR_BULK = ("character", "frame", "frame_source", "z_gp", "z_gp_source", "x_ref_source", "start_type")
 CHOICES = {
@@ -74,7 +84,8 @@ CHOICES = {
     "z_boundary": ("fixed", "free"),
     "x_ref_source": ("bulk_control", "isotherm"),
     "start_type": ("bottom-up", "top-down", "seeded"),
-    "cell_type": ("dislocation", "bulk_control"),
+    "cell_type": ("dislocation",) + ("bulk_control", "bulk_control_samebox"),
+    "tensile_half": ("upper", "lower", "none"),
 }
 
 
@@ -111,7 +122,7 @@ def validate(data: dict) -> list[str]:
     for k in data:
         if k not in FIELDS:
             errs.append(f"unknown field '{k}'")
-    bulk = data.get("cell_type") == "bulk_control"
+    bulk = data.get("cell_type") in BULK_TYPES
     if "cell_type" in data and data["cell_type"] not in CHOICES["cell_type"]:
         errs.append(f"cell_type: {data['cell_type']!r} not one of {CHOICES['cell_type']}")
     for k, (req, typ, _) in FIELDS.items():
@@ -149,11 +160,19 @@ def validate(data: dict) -> list[str]:
         errs.append("n_atoms must be positive")
     if "swap_attempts_per_atom_per_step" in data and data["swap_attempts_per_atom_per_step"] <= 0:
         errs.append("swap_attempts_per_atom_per_step must be positive")
-    if (bulk or data.get("bulk_control")) and "swap_attempts_per_atom_per_step" not in data:
+    if (bulk or data.get("bulk_control") or data.get("bulk_control_samebox")) \
+            and "swap_attempts_per_atom_per_step" not in data:
         errs.append("swap_attempts_per_atom_per_step is required for a bulk control and for a run naming one "
                     "(D2 section 15)")
+    if "x_coex" in data:
+        if not data.get("x_coex_source"):
+            errs.append("x_coex given without x_coex_source")
+        if not 0 < data["x_coex"] < 1:
+            errs.append("x_coex must lie in (0, 1)")
+    if "x_coex_error" in data and ("x_coex" not in data or data["x_coex_error"] < 0):
+        errs.append("x_coex_error needs x_coex and must be >= 0")
     if bulk:
-        if data.get("bulk_control"):
+        if data.get("bulk_control") or data.get("bulk_control_samebox"):
             errs.append("a bulk-control manifest cannot name a bulk_control of its own")
         if "n_atoms" not in data:
             errs.append("a bulk-control manifest needs n_atoms (its cell size, D2 section 15)")
@@ -190,7 +209,7 @@ class Manifest:
 
     @property
     def is_bulk_control(self) -> bool:
-        return self.data.get("cell_type", "dislocation") == "bulk_control"
+        return self.data.get("cell_type", "dislocation") in BULK_TYPES
 
     @property
     def kT(self) -> float:

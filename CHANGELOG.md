@@ -5,6 +5,44 @@ the definition set (D1, D2, ...) it implements (see docs/DEFINITIONS.md).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+Release notes: docs/RELEASE-NOTES_v0.3.0.md. Regression on real runs: regression/results/d3/ (M5: Mendelev Nb, Lee-Shim Cu;
+cmmg job 23622041: Zhou Au) -- every D2 number unchanged (240 320 cells).
+**New definition set D3** (rev. 1, Erik 2 Dec 2026, 17:24 / 17:28): D2 rev. 3 unchanged + sections 18-25 of
+docs/DEFINITIONS.md -- the strain built into the single-dislocation cells (change request
+HANDOFF_2026-12-02_disegreg-D3-cell-strain-change-request_from-CELL-STRAIN.md, items R1-R8). D3 is the default; D1 and D2
+stay selectable and give unchanged numbers.
+### Added (D3)
+- `disegreg/definitions/D3.yaml` (`extends: D2`, every D2 value repeated) + sections `cell_strain`, `reference_roles`,
+  `bulk_control_samebox`, `order_monitor`; module `disegreg/cellstrain.py`.
+- Stage 2 (section 18): far field per half, B- / B+ (and O-, O+), without the band |z - z_gp| < 20 A; half ratio, ln ratio,
+  logit difference, symmetric far field c_B* (logit mean; = geometric mean in the dilute limit).
+- Stage 2 (section 22): per-half counts inside R; Gamma vs the local half (ref `c_B_half`, role `half_variant`) for R >= 40 A.
+- Stage 2 (section 24): per-half order monitor (B-, B+, G- and G+ = 20-40 A from the glide plane): solute neighbours per
+  solute, largest cluster, L1_2-like nuclei (the core of P5: ordered solute = 0 solute 1st, >= 4 solute 2nd neighbours;
+  >= 4 connected by 2nd-shell bonds), fraction ordered.
+- Stage 2 (section 25): tensile half from the median atom count per (111) layer of each half; expected |b_y| / L_y and the
+  sign of b_y from DXA; optional manifest field `tensile_half` checked.
+- Stage 3 (sections 19-21, 23): reference roles in the provenance (`ref_roles`, `ref_flags`): x_bc of an accepted
+  stress-free control is the primary reference; without it x_iso, flagged "short-isotherm reference"; c_B always
+  diagnostic. `cell_offset_check` = c_B* / x_ref; `Delta_eff` = Delta + ln(c_B* / x_bc) with `Delta_eff_nondilute`;
+  far field vs x_coex on the larger half (`far_field_vs_coex`: below / within uncertainty / ABOVE).
+- Same-box control (section 20): `cell_type: bulk_control_samebox`, run field `bulk_control_samebox`; accepted with the
+  section-15 rules + same a_cell (1e-5 A) + same z_boundary (box vectors not compared; Erik 17:28); reference `x_sb`,
+  role `reference_check`; not used for diagnostic (iv) or Stage 4.
+- Manifest fields (schema 1 unchanged): `bulk_control_samebox`, `x_coex`, `x_coex_error`, `x_coex_source`, `tensile_half`.
+- Results table: columns `ref_flag`, `far_field_vs_coex`, `tensile_half` (empty for D1, D2 tables). Gamma roles under D3:
+  headline / check / curve only for the primary reference; Stage-4 rows vs c_B carry role `diagnostic`.
+- Tests: tests/test_cellstrain.py (22: D3 = D2 + new sections, every D2 Stage-2 record bit-identical under D3, logit-mean
+  identity, band, Gamma_half, layer counts, L1_2 nucleus, Stage-3 quantities, roles, same-box check, manifest fields, CLI
+  end to end incl. Stage 4 with patched cache).
+- regression/d3/: `run_d3_regression.py` (mac: Mendelev Nb x 12, Lee-Shim x 4; cmmg: Zhou 0.25 kT x 4; D2, D3, D3 w = 0),
+  `check_d3_vs_d2.py`, `d3-regression-zhou-cmmg.slurm`; recipe docs/REGRESSION_D3.md. Preview on the M5's cached Stage-1
+  data (regression/results/d3-preview/): 144 544 D2 cells identical under D3; Mendelev x_up/x_low and the layer-count
+  strain reproduce the projects' numbers.
+### Changed
+- Default definition set D3 (`DEFAULT_LABEL`). Tests that pin D1/D2 behaviour use `load_definitions("D2")`.
+
 ## [0.2.0] - 2026-11-27
 Release notes: docs/RELEASE-NOTES_v0.2.0.md. **New definition set D2** (rev. 3, 25/26 Nov, Erik): D1 rev. 4 unchanged +
 sections 12-17 of docs/DEFINITIONS.md (from proposals P1-P4 and questions E1, N1); D2 is the default, D1 stays

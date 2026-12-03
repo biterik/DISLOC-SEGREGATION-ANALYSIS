@@ -4,7 +4,7 @@ title: "disegreg: shared analysis of solute segregation and defect phases at dis
 abstract: >-
   disegreg analyses LAMMPS molecular-dynamics / Monte-Carlo snapshots of
   single dislocations in fcc alloys with one common, versioned set of
-  definitions (D1, D2). Per run: dislocation lines (OVITO DXA) with exact
+  definitions (D1, D2, D3). Per run: dislocation lines (OVITO DXA) with exact
   periodic distances in triclinic cells and a structural fallback where DXA
   misses the line, region-resolved solute concentrations, the line excess
   Gamma(R), chemical short-range order, solute clusters, the along-line core
@@ -13,7 +13,10 @@ abstract: >-
   between chemical-potential offsets, McLean prediction from 0 K site
   energies, bottom-up vs top-down hysteresis, the reference composition from
   bulk-control cells with explicit acceptance rules, and a tidy results
-  table with provenance and definition status. The bulk-control path and the
+  table with provenance and definition status. Version 0.3 (definition set
+  D3) treats the strain of the periodic single-dislocation cells: far field
+  per half crystal, tensile half, symmetric far-field composition, roles of
+  the reference compositions, same-box controls and a per-half order monitor. The bulk-control path and the
   ordered-domain sizes (still a proposal) are tested on synthetic cells only.
   Funded by the Deutsche Forschungsgemeinschaft (DFG, German Research
   Foundation) through Project No. A02 of the SFB 1394 "Structural and
@@ -32,8 +35,8 @@ authors:
 repository-code: "https://github.com/biterik/DISLOC-SEGREGATION-ANALYSIS"
 url: "https://github.com/biterik/DISLOC-SEGREGATION-ANALYSIS"
 license: BSD-3-Clause
-version: "0.2.0"
-date-released: "2026-11-27"
+version: "0.3.0"
+date-released: "2026-12-03"
 doi: 10.5281/zenodo.24513776
 identifiers:
   - type: doi

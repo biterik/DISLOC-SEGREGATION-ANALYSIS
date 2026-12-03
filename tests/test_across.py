@@ -419,7 +419,7 @@ def test_proposals_file_holds_only_P5():
     assert PROPS.label == "P-v0.2" and set(PROPS.params) == {"label", "status", "ordered_domains"}
     assert D2["mclean"]["core_site_radius"] == 5.0 and D2["hysteresis"]["factor"] == 2.0
     from disegreg.definitions import available
-    assert available() == ["D1", "D2"]                 # a proposal file is not a definition set
+    assert available() == ["D1", "D2", "D3"]           # a proposal file is not a definition set
 
 
 def test_core_sites_merge_periodic_copies():

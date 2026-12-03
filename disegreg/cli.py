@@ -91,8 +91,41 @@ def find_x_bc(run_id: str, label: str, folders, min_solute: int = 100):
                 "n_solute": n_sol, "min_solute": min_solute, "enough_solute": bool(n_sol >= min_solute),
                 "n_atoms": s3.get("n_atoms"), "last_md_step": s3.get("last_md_step"),
                 "swap_attempts_per_atom_per_step": s3.get("swap_attempts_per_atom_per_step"),
-                "dmu": mb.get("dmu"), "temperature": mb.get("temperature")}
+                "dmu": mb.get("dmu"), "temperature": mb.get("temperature"),
+                "a_cell": mb.get("a_cell"), "z_boundary": mb.get("z_boundary"), "cell_type": mb.get("cell_type")}
     return None
+
+
+XSB, XSB_DIAG = "x_sb", "x_sb_diagnostic"   # D3 section 20: same-box control (secondary reference) and its rejected form
+
+
+def samebox_check(info: dict, n_atoms_run: int, last_md_step_run, definitions, manifest) -> dict:
+    """Is the same-box control acceptable (D3 section 20)? The section-15 rules (run length, swap rate, same dmu and T;
+    >= 100 solute atoms: ``enough_solute``) plus the same a_cell within the tolerance and the same z_boundary. The box
+    vectors are NOT compared (Erik 2 Dec 17:28). Its size does not matter (it is not used for diagnostic (iv))."""
+    sb = definitions["bulk_control_samebox"]
+    out = bulk_control_check(info, n_atoms_run, last_md_step_run, definitions,
+                             manifest.get("swap_attempts_per_atom_per_step"),
+                             {"dmu": manifest.get("dmu"), "temperature": manifest.get("temperature")})
+    # size rules of section 15 are about x_bc and diagnostic (iv); for x_sb only the reasons below count
+    out["reasons"] = [r for r in out["reasons"] if "smaller than the dislocation cell" not in r]
+    if info.get("cell_type") not in (None, "bulk_control_samebox"):
+        out["reasons"].append(f"cell_type of the named control is {info.get('cell_type')!r}, not bulk_control_samebox")
+    if not info.get("enough_solute", False):
+        out["reasons"].append(f"only {info.get('n_solute', float('nan')):.0f} solute atoms in its interior "
+                              f"(< {info.get('min_solute')})")
+    a_sb, a_run = info.get("a_cell"), manifest.get("a_cell")
+    tol = float(sb["a_cell_tolerance"])
+    if a_sb is None or a_run is None:
+        out["reasons"].append("a_cell of the same-box control or of the run unknown")
+    elif abs(float(a_sb) - float(a_run)) > tol:
+        out["reasons"].append(f"a_cell differs: control {a_sb:g}, run {a_run:g} A (> {tol:g} A, D3 section 20)")
+    if bool(sb.get("same_z_boundary", True)) and info.get("z_boundary") != manifest.get("z_boundary"):
+        out["reasons"].append(f"z_boundary differs: control {info.get('z_boundary')!r}, run {manifest.get('z_boundary')!r}")
+    out["accepted"] = not out["reasons"]
+    out["flags"] = [] if out["accepted"] else ["x_sb NOT accepted (" + "; ".join(out["reasons"]) + "): diagnostic only"]
+    out.pop("diagnostic_iv", None)
+    return out
 
 
 def bulk_control_check(x_bc_info: dict, n_atoms_run: int, last_md_step_run, definitions, swap_rate_run=None,
@@ -191,12 +224,15 @@ def _analyse_bulk(m, d, root, env, tv, args, props=None) -> int:
                       "n_atoms": int(snap.n_atoms), "info": dict(res.info)})
         if m.get("n_atoms") is not None and int(snap.n_atoms) != int(m["n_atoms"]):
             print(f"  WARNING: {snap.n_atoms} atoms in the snapshot, manifest n_atoms = {m['n_atoms']}")
-        print(f"{m['run_id']} (bulk control) step {ts}: x_bc {res.value('c', region=BULK_REGION):.5g} "
+        kind, sym = (("same-box control", "x_sb") if m.get("cell_type") == "bulk_control_samebox"
+                     else ("bulk control", "x_bc"))
+        print(f"{m['run_id']} ({kind}) step {ts}: {sym} {res.value('c', region=BULK_REGION):.5g} "
               f"({res.info['n_solute_interior']} of {res.info['n_interior']} interior atoms)  "
               f"({time.perf_counter() - t0:.1f} s)")
     out = Path(args.out).expanduser() / f"{m['run_id']}_stage2_{d.label}.csv"
     prov = {"environment": env, "tool_version": tv, "definition_set": d.label, "definitions_sha256": d.sha256,
-            "definitions_status": d.status, "manifest": str(m.path), "manifest_data": m.data, "cell_type": "bulk_control",
+            "definitions_status": d.status, "manifest": str(m.path), "manifest_data": m.data,
+            "cell_type": m.get("cell_type", "bulk_control"),
             "snapshots": snaps}
     write_table(out, rows, prov)
     stream = None
@@ -217,7 +253,8 @@ def _analyse_bulk(m, d, root, env, tv, args, props=None) -> int:
     out3 = Path(args.out).expanduser() / f"{m['run_id']}_stage3_{d.label}.csv"
     write_table(out3, rows3, {**prov, "stage3": info3}, columns=STAGE3_COLUMNS)
     c = next(r for r in rows3 if r["quantity"] == "c" and r["region"] == BULK_REGION)
-    print(f"  Stage 3: x_bc = {c['mean']:.5g} +- {c['sem']:.2g} ({c['n_samples']} snapshots, "
+    sym = "x_sb" if m.get("cell_type") == "bulk_control_samebox" else "x_bc"
+    print(f"  Stage 3: {sym} = {c['mean']:.5g} +- {c['sem']:.2g} ({c['n_samples']} snapshots, "
           f"{'converged' if info3['converged'] else 'NOT converged'})  -> {out3}")
     return 0
 
@@ -274,6 +311,17 @@ def _cmd_analyse(args) -> int:
                          "reference (DEFINITIONS 5, 2b), x_bc reported as a diagnostic]"))
         if m.get("x_iso") is not None:
             refs["x_iso"] = float(m["x_iso"])
+        d3 = "cell_strain" in d.params
+        x_sb_info = None
+        if d3 and m.get("bulk_control_samebox"):   # D3 section 20: same-box control, secondary reference x_sb
+            x_sb_info = find_x_bc(m["bulk_control_samebox"], d.label, bulk_dirs,
+                                  int(ref_rule.get("min_solute_in_bulk_control", 100)))
+            if x_sb_info is None:
+                print(f"{m['run_id']}: same-box control {m['bulk_control_samebox']} named, but no "
+                      f"{m['bulk_control_samebox']}_stage3_{d.label}.csv found -- analyse it first")
+            else:
+                refs[XSB] = x_sb_info["value"]
+                print(f"{m['run_id']}: x_sb = {x_sb_info['value']:.5g} +- {x_sb_info['sem']:.2g} (same-box control)")
         dumps = m.dump_files()
         if args.last:
             dumps = dumps[-args.last:]
@@ -286,7 +334,8 @@ def _cmd_analyse(args) -> int:
             t0 = time.perf_counter()
             snap = get_snapshot(dump, d, cache_root=root, verbose=args.verbose)
             res = analyse_snapshot(snap, d, float(m["a_cell"]), z_gp=float(m["z_gp"]), x_ref=refs or None,
-                                   frame_matrix=m.frame_matrix(), c_B_ref=True, proposals=props)
+                                   frame_matrix=m.frame_matrix(), c_B_ref=True, proposals=props,
+                                   manifest_tensile=m.get("tensile_half"))
             ts = _md_step(dump, snap.meta.get("timestep", -1))
             for r in res.records:
                 rows.append({"run_id": m["run_id"], "snapshot": Path(dump).name, "timestep": ts, **r,
@@ -325,12 +374,37 @@ def _cmd_analyse(args) -> int:
                 if isinstance(rr, dict) and "x_bc" in rr:
                     rr[XBC_DIAG] = rr.pop("x_bc")
             print(f"  x_bc not accepted -> reported as '{XBC_DIAG}' (diagnostic only)")
+        if x_sb_info is not None:
+            x_sb_info.update(samebox_check(x_sb_info, snap.n_atoms, max(s["md_step"] for s in snaps), d, m))
+            for fl in x_sb_info["flags"]:
+                print(f"  same-box control: {fl}")
+            if not x_sb_info["accepted"]:
+                refs[XSB_DIAG] = refs.pop(XSB)
+                for r in rows:
+                    if r.get("ref") == XSB:
+                        r["ref"] = XSB_DIAG
+                for s_ in snaps:
+                    rr = s_["info"].get("refs")
+                    if isinstance(rr, dict) and XSB in rr:
+                        rr[XSB_DIAG] = rr.pop(XSB)
         if not has_bc:
             missing = [r for r in ref_rule["without_bulk_control_report_against"] if r != "c_B" and r not in refs]
             if missing:
                 print(f"{m['run_id']}: no bulk control and no {missing} in the manifest -- reported against c_B only")
         rule_text = ("x_bc (bulk control), c_B and x_iso as diagnostics" if has_bc else
                      "no bulk control: reported against both c_B and x_iso (DEFINITIONS 5, rev. 4)")
+        ref_roles, ref_flags = None, {}
+        if d3:   # D3 section 19: role of each reference
+            from .cellstrain import reference_roles
+
+            rr_par = d["reference_roles"]
+            ref_roles = reference_roles([*refs, "c_B"], has_bc, rr_par)   # c_B: added in Stage 2 (c_B_ref)
+            prim = next((k for k, v in ref_roles.items() if v == "primary"), None)
+            if prim == "x_iso":
+                ref_flags["x_iso"] = rr_par["short_isotherm_flag"]
+            rule_text = (f"{d.label} section 19: primary reference {prim or 'none'}"
+                         + (f" ({rr_par['short_isotherm_flag']})" if prim == "x_iso" else "")
+                         + "; c_B diagnostic only" + ("; x_sb (same-box control) as check" if XSB in refs else ""))
         if x_bc_info is not None and x_bc_info.get("accepted") is False:
             rule_text += "; bulk control not accepted: " + "; ".join(x_bc_info.get("reasons", []))
         hold = "" if has_bc else paper_hold({**m.data, "bulk_control": None},
@@ -341,7 +415,8 @@ def _cmd_analyse(args) -> int:
                 "definitions_status": d.status, "manifest": str(m.path), "manifest_data": m.data,
                 "proposal_set": props.label if props else None, "proposals_sha256": props.sha256 if props else None,
                 "x_ref": refs, "x_ref_source": m["x_ref_source"], "reference_rule": rule_text, "paper_flag": hold,
-                "diagnostic_iv": diag_iv, "x_bc": x_bc_info, "snapshots": snaps}
+                "diagnostic_iv": diag_iv, "x_bc": x_bc_info, "x_sb": x_sb_info, "ref_roles": ref_roles,
+                "ref_flags": ref_flags, "snapshots": snaps}
         write_table(out, rows, prov)
         print(f"  -> {out} ({len(rows)} rows)")
         # ---- Stage 3: averaging window (from the MC stream if there is one), window means, drift tests
@@ -371,9 +446,24 @@ def _cmd_analyse(args) -> int:
         fa = next((r["mean"] for r in rows3 if r["quantity"] == "fallback_active"), 0.0)
         info3.update(headline_radius=hr, check_radius=cr, fallback_active_fraction=fa, check_required=bool(fa > 0),
                      paper_flag=hold, diagnostic_iv=diag_iv)
+        if d3:   # D3 sections 19-21, 23, 25: run-level cell-strain quantities
+            from .cellstrain import stage3_rows
+
+            xbc = (x_bc_info["value"], x_bc_info.get("sem", float("nan"))) if has_bc and x_bc_info else None
+            if xbc is None and has_bc and "x_bc" in refs:
+                xbc = (refs["x_bc"], float("nan"))
+            extra, cs_info = stage3_rows(rows3, float(m["delta"]), refs, xbc, d["cell_strain"], m.get("x_coex"),
+                                         m.get("x_coex_error"))
+            for r in extra:
+                r.update(run_id=m["run_id"], definition_set=d.label, tool_version=tv)
+            rows3 += extra
+            th = [s_["info"].get("tensile_half") for s_ in snaps if s_["info"].get("tensile_half")]
+            tensile = max(set(th), key=th.count) if th else ""
+            info3.update(ref_roles=ref_roles, ref_flags=ref_flags, tensile_half=tensile,
+                         tensile_half_by_snapshot=dict(zip([s_["md_step"] for s_ in snaps], th)), **cs_info)
         out3 = Path(args.out).expanduser() / f"{m['run_id']}_stage3_{d.label}.csv"
         write_table(out3, rows3, {**prov, "stage3": info3}, columns=STAGE3_COLUMNS)
-        curve = gamma_curve(rows3, hr, cr)
+        curve = gamma_curve(rows3, hr, cr, info3.get("ref_roles"))
         outg = Path(args.out).expanduser() / f"{m['run_id']}_gammaR_{d.label}.csv"
         write_table(outg, curve, {**prov, "stage3": info3}, columns=GAMMA_CURVE_COLUMNS)
         if info3.get("snapshots_after_window_signal"):
@@ -393,6 +483,14 @@ def _cmd_analyse(args) -> int:
         print(f"  Gamma(R) curve -> {outg}")
         if hold:
             print(f"  FLAG: {hold} ({m['potential']} {m['host_element']}-{m['solute_element']}, DEFINITIONS 5)")
+        if d3:
+            cb = {q: next((r["mean"] for r in rows3 if r["quantity"] == "c" and r["region"] == q), float("nan"))
+                  for q in ("B-", "B+")}
+            cs_ = next((r["mean"] for r in rows3 if r["quantity"] == "c_Bstar"), float("nan"))
+            print(f"  cell strain ({d.label}): c_B- {cb['B-']:.5g}, c_B+ {cb['B+']:.5g}, c_B* {cs_:.5g}; tensile half "
+                  f"{info3['tensile_half'] or '?'}; far field vs x_coex: {info3['far_field_vs_coex']}"
+                  + (f"; Delta_eff {info3['Delta_eff']:+.3f} (Delta {float(m['delta']):+.3f})"
+                     if "Delta_eff" in info3 else ""))
     return status
 
 

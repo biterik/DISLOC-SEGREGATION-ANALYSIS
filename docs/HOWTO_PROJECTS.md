@@ -60,6 +60,22 @@ value given with `--x-ref`). Without a bulk control every such number exists for
 | Nb-Au-AT-DISLOCS-Ni-ACE-EAM | `nSol_interior` | +1 (DMU = mu_Nb - mu_Ni) | EAM-X Au counts are tiny (x ~ 1e-5): x_ref from the isotherm (dilute law), not from a bulk control |
 | TURLO-REDO (Cu-Zr) | `NZr_mcgroup` | -1 (fix sgcmc: DMU_SGC = -dmu) | free (111) z faces; complexion runs are `mixed`; PTM label 4 = icosahedral |
 
+## v0.3 additions (branch v0.3-dev, definition set D3 -- cell strain; docs/DEFINITIONS.md sections 18-25)
+- Output files become `<run_id>_stage2_D3.csv` etc.; every D2 number in them is unchanged. What is new:
+  far field per half (`c` of regions `B-` below and `B+` above the glide plane, without |z - z_gp| < 20 A), `half_ratio_B`,
+  the symmetric far field `c_Bstar`, `tensile_half` (from atoms per (111) layer), Gamma vs the local half (ref `c_B_half`,
+  R >= 40 A), the per-half order monitor (`monitor_*` in B-, B+, G-, G+), and in Stage 3 `cell_offset_check`, `Delta_eff`.
+- Which number to quote: only rows with role `headline` (or `check`) -- under D3 they exist only for the PRIMARY
+  reference: x_bc of an accepted stress-free (fixed pressure, 0 bar) bulk control; without one x_iso, and then column
+  `ref_flag` says "short-isotherm reference". Rows vs c_B are `diagnostic`: never quote them as enrichments.
+- New optional manifest fields: `x_coex` + `x_coex_error` + `x_coex_source` (solute fraction of the bulk at coexistence,
+  same coexistence line as dmu_coex) -> column `far_field_vs_coex` (is the richer half supersaturated?); `tensile_half`
+  (upper / lower / none, from your cell builder: the corrected cells have the UPPER half tensile) -> checked.
+- Same-box control (Ni-Nb thread 11 "FULL" type: no dislocation, NVT at the runs' a_cell, same z faces): its manifest
+  `cell_type: bulk_control_samebox` (+ `n_atoms`, `swap_attempts_per_atom_per_step`), and in every run
+  `bulk_control_samebox: <its run_id>`. Keep the stress-free NPT control in `bulk_control`. The same-box value is reported
+  as reference `x_sb` (role `reference_check`), never a headline.
+
 ## v0.2 additions (released with v0.2.0, 27 Nov 2026)
 - **Definition set D2** (rev. 3, 26 Nov) is the default since v0.2.0: D1 unchanged + McLean core sites, hysteresis criterion, x_bc
   error, bulk-control acceptance, along-line spectrum, diagnostic-(iv) column (docs/DEFINITIONS.md sections 12-17). Output files are then

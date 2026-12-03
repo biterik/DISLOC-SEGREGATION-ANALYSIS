@@ -127,6 +127,22 @@ analysis package, `disegreg`, used read-only by all simulation projects. Read, i
 - 27 Nov (Erik): v0.2.0 released -- v0.2-dev merged into main, tag v0.2.0, GitHub release (docs/RELEASE-NOTES_v0.2.0.md);
   Zenodo DOI v0.2.0 10.5281/zenodo.24593811 (README, CITATION.cff).
 
+## State v0.3 (branch v0.3-dev, in the main folder ~/DEVEL/DISLOC-SEGREGATION-ANALYSIS; started 2 Dec 2026)
+- Input: ~/Desktop/SIMULATIONS/HANDOFF_2026-12-02_disegreg-D3-cell-strain-change-request_from-CELL-STRAIN.md (R1-R8: the
+  +-b_e/(2 L_y) half-crystal strain of the single-dislocation cells and the uniform cell offset).
+- 2 Dec 17:24 Erik decided D3-1 ... D3-9 as proposed; 17:28 same-box rule = same a_cell (1e-5 A) + same z_boundary, NOT the
+  box vectors (Ni-Nb FULL controls use the d0 box for every character). D3 rev. 1 = D2 rev. 3 + DEFINITIONS sections 18-25,
+  D3.yaml, default D3, version 0.3.0.dev0. Code: disegreg/cellstrain.py + stage2/cli/results/manifest/across. c_B* = LOGIT
+  mean (my addition, = geometric mean when dilute); bands G-/G+ per half (my reading of "the band 20-40 A").
+- Tests: 158 pass in the M5's Linux VM (no OVITO; venv /tmp/dsg, lost on restart), incl. tests/test_cellstrain.py (22).
+- Preview (Stage 2 only, on the M5's cached Stage-1 data, from the VM): regression/results/d3-preview/ -- 0 differences in
+  144 544 D2 cells; Mendelev x_up/x_low and the layer-count strain reproduce; upper half tensile with DXA b_y > 0 in all 13
+  non-screw cells.
+- 3 Dec: part A native on the M5 = preview (0 differences); part B cmmg job 23622041 done (Zhou; 0 differences in 95 776
+  cells), results and discussion regression/results/d3/README.md. v0.3-dev pushed (by Erik). Still open: M5 pytest after the
+  test_bulk_ovito fix (0ce556a), then release v0.3.0 (merge into main, tag, Zenodo DOI, RELEASE-NOTES_v0.3.0.md, README/CITATION) and tell the
+  consumers (handoff section 4: Zhou continuation, Mendelev 07/B2 re-analysis ~5 Dec, Ni-Al 05/06, Ni-Cu 07, TURLO 50/51).
+
 ## Next steps
 1. Hand each project instance its "how to call disegreg" note (docs/HOWTO_PROJECTS.md); a Ni-Al demo manifest is still missing
    (DESIGN: one demo run per project).
