@@ -1,0 +1,6 @@
+237 tables, 563267 rows, 5776514 cells compared, 0 differences  (v030-D3 vs new-D3)
+  rows per kind: gammaR 5838, results 41932, stage2 473095, stage3 41932, stage4 470
+  new column in B (results): coex_line (2 tables)
+  new column in B (results): dmu (2 tables)
+  new column in B (stage4): dmu (2 tables)
+  new column in B (stage4): dmu_2 (2 tables)
