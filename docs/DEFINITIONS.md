@@ -552,6 +552,10 @@ The same holds for any potential above its critical temperature and for any allo
   without an accepted one no primary reference; N3; N4 (no new rule); N5 dmu ordering inside sets without a line, new
   columns dmu, dmu_2, with the plot option. N6: new label D4 (not D3 rev. 2: a released set is never changed). N7: release
   as disegreg v0.4.0.
+  Same evening, after the code review (no value changed): 26.2 applied as written -- without an accepted bulk control EVERY
+  Gamma row of a run without a line is "diagnostic", also against an accepted same-box control and the local-half variant.
+  Erik 12 Dec: diagnostic (iv) stays as it is (sections 15, 17: decided by the cell size only, also when the bulk control is
+  rejected for another reason such as a different dmu, T or coexistence line).
 
 ---
 

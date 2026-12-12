@@ -144,6 +144,18 @@ analysis package, `disegreg`, used read-only by all simulation projects. Read, i
   Earlier plan was: release v0.3.0 (merge into main, tag, Zenodo DOI, RELEASE-NOTES_v0.3.0.md, README/CITATION) and tell the
   consumers (handoff section 4: Zhou continuation, Mendelev 07/B2 re-analysis ~5 Dec, Ni-Al 05/06, Ni-Cu 07, TURLO 50/51).
 
+## State v0.4 (branch v0.4-dev, 12 Dec 2026)
+- Input: ~/Desktop/SIMULATIONS/HANDOFF_2026-12-12_disegreg-no-coexistence-line-change-request_from-SEG-HALF-TM.md (N1-N7:
+  Ni-Cu 0.5 T_m rows of SEG-HALF-TM have no miscibility gap, so no dmu_coex / Delta). Workshop with Erik 12 Dec evening:
+  N1-N5 as proposed (+ plot xref), N6 = new label D4 (not D3 rev. 2), N7 = v0.4.0, Claude pushes; diagnostic (iv) unchanged.
+- D4 rev. 1 = D3 rev. 1 unchanged + DEFINITIONS section 26; D4.yaml (section no_coexistence_line), default D4.
+  Code: manifest coex_line none; x_bc-only primary (no accepted control -> every Gamma row diagnostic + ref_flag);
+  no Delta_eff, far_field_vs_coex "not applicable"; Stage 4 by dmu/kT, columns dmu, dmu_2; results columns dmu, coex_line;
+  plot xref. 187 tests (tests/test_no_coex_line.py).
+- Regression (M5, regression/results/d4/): v0.3.0-D3 vs v0.4-D4 on 59 demo runs + 14 Mendelev runs with 7 real controls:
+  5 776 514 cells, 0 differences. Independent code review: 1 spec gap (roles with x_sb) fixed, plot-uptake note added.
+- Released v0.4.0 12 Dec (merge into main, tag v0.4.0, GitHub release); Zenodo DOI and ANNOUNCE: see below once done.
+
 ## Next steps
 1. Hand each project instance its "how to call disegreg" note (docs/HOWTO_PROJECTS.md); a Ni-Al demo manifest is still missing
    (DESIGN: one demo run per project).

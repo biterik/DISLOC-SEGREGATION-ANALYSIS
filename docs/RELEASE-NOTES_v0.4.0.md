@@ -5,7 +5,9 @@ Shared analysis package for the paper *"Dislocation Defect Phases and how to fin
 **Definition set: D4, rev. 1** (12 Dec 2026) = **D3 rev. 1 unchanged** + section 26 of
 [docs/DEFINITIONS.md](https://github.com/biterik/DISLOC-SEGREGATION-ANALYSIS/blob/v0.4.0/docs/DEFINITIONS.md):
 runs WITHOUT a coexistence line. For every run WITH a coexistence line every quantity is defined and computed identically
-in D4: REGRESSION_SUMMARY.
+in D4: on 73 real runs + 7 bulk controls (Nb-Au, Ni-Cu, TURLO demo runs; Ni-Nb Mendelev runs with their real
+stress-free and same-box controls) every value of every Stage-2, Stage-3, Gamma(R), results and Stage-4 table of v0.3.0 /
+D3 is identical under v0.4.0 / D4 (5 776 514 cells, 0 differences); not even a role changes.
 D4 is the default; `--definitions D3` / `D2` / `D1` give the earlier outputs (and refuse a manifest without a line).
 Numbers quoted with this version carry the label D4.
 
@@ -41,7 +43,7 @@ alloy with complete solubility.
 ## Checks
 - 187 tests on the M5 (12 new in tests/test_no_coex_line.py: manifest rules, Stage-3 pieces, an end-to-end run with
   bulk controls with and without a line, results table, Stage 4, plots).
-- Regression on real runs (M5): regression/results/d4/README.md.
+- Regression on real runs (M5): regression/results/d4/README.md -- 0 differences in 5 776 514 cells.
 
 ## Cite
 Concept DOI (all versions) 10.5281/zenodo.24513776; the DOI of v0.4.0 is in README.md and CITATION.cff.

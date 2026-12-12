@@ -7,7 +7,8 @@ the definition set (D1, D2, ...) it implements (see docs/DEFINITIONS.md).
 
 ## [0.4.0] - 2026-12-12
 Release notes: docs/RELEASE-NOTES_v0.4.0.md. Regression on real runs: regression/results/d4/ (M5) -- every D3 number of
-every run with a coexistence line unchanged, in every table incl. the results table and Stage 4.
+every run with a coexistence line unchanged, in every table incl. the results table and Stage 4 (5 776 514 cells on
+73 runs + 7 bulk controls, 0 differences).
 **New definition set D4** (rev. 1, Erik 12 Dec 2026): D3 rev. 1 unchanged + section 26 of docs/DEFINITIONS.md -- runs
 WITHOUT a coexistence line (no first-order miscibility gap at T: at or above the critical point, or complete solubility).
 Change request HANDOFF_2026-12-12_disegreg-no-coexistence-line-change-request_from-SEG-HALF-TM.md, items N1-N7. D4 is the

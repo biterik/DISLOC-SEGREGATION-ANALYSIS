@@ -38,8 +38,8 @@ authors:
 repository-code: "https://github.com/biterik/DISLOC-SEGREGATION-ANALYSIS"
 url: "https://github.com/biterik/DISLOC-SEGREGATION-ANALYSIS"
 license: BSD-3-Clause
-version: "0.3.0"
-date-released: "2026-12-03"
+version: "0.4.0"
+date-released: "2026-12-12"
 doi: 10.5281/zenodo.24513776
 identifiers:
   - type: doi
