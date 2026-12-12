@@ -309,9 +309,12 @@ def far_field_vs_coex(rows3, x_coex, x_coex_error, factor: float = 2.0):
     return "within uncertainty", 0.0, c, sig, lab
 
 
-def stage3_rows(rows3, delta: float, refs: dict, x_bc: tuple | None, params: dict, x_coex=None, x_coex_error=None):
+def stage3_rows(rows3, delta: float | None, refs: dict, x_bc: tuple | None, params: dict, x_coex=None, x_coex_error=None,
+                not_applicable: str | None = None):
     """Run-level D3 quantities from the Stage-3 window means. ``refs``: {label: x_ref value} of the run (the x_ref rows),
-    ``x_bc``: (value, sem) of an ACCEPTED stress-free bulk control or None. Returns (rows, info)."""
+    ``x_bc``: (value, sem) of an ACCEPTED stress-free bulk control or None. Returns (rows, info).
+    ``not_applicable``: text for a run WITHOUT a coexistence line (D4 section 26; ``delta`` None): no Delta_eff, and the
+    far-field flag of section 23 reads this text (code NaN)."""
     out, info = [], {}
     cs = _row(rows3, "c_Bstar")
     n = cs["n_samples"] if cs else 0
@@ -321,14 +324,17 @@ def stage3_rows(rows3, delta: float, refs: dict, x_bc: tuple | None, params: dic
             continue
         out.append(_derived("cell_offset_check", cstar / xr, abs(sstar / xr) if np.isfinite(sstar) else float("nan"),
                             ref=lab, n=n))
-    if x_bc is not None and np.isfinite(cstar) and cstar > 0:   # 21: Delta_eff (dilute limit)
+    if delta is not None and x_bc is not None and np.isfinite(cstar) and cstar > 0:   # 21: Delta_eff (dilute limit)
         xb, sb = x_bc
         rel = np.hypot(sstar / cstar if np.isfinite(sstar) else 0.0, sb / xb if np.isfinite(sb) else 0.0)
         out.append(_derived("Delta_eff", float(delta) + np.log(cstar / xb), rel, ref="x_bc", n=n))
         nd = float(max(cstar, xb) > float(params["delta_eff_dilute_limit"]))
         out.append(_derived("Delta_eff_nondilute", nd, 0.0, ref="x_bc", n=n))
         info.update(Delta_eff=float(delta) + float(np.log(cstar / xb)), Delta_eff_nondilute=bool(nd))
-    verdict, code, c, sig, lab = far_field_vs_coex(rows3, x_coex, x_coex_error, float(params["coex_factor"]))
+    if not_applicable is not None:   # D4 section 26.3: no coexistence line, nothing to compare the far field with
+        verdict, code, c, sig, lab = not_applicable, float("nan"), float("nan"), float("nan"), ""
+    else:
+        verdict, code, c, sig, lab = far_field_vs_coex(rows3, x_coex, x_coex_error, float(params["coex_factor"]))
     out.append(_derived("far_field_vs_coex_code", code, sig, region=lab, n=n))
     info.update(far_field_vs_coex=verdict, far_field_vs_coex_half=lab, far_field_vs_coex_c=c,
                 far_field_vs_coex_sigma=sig, x_coex=x_coex, x_coex_error=x_coex_error)

@@ -1,7 +1,9 @@
 """Stage 4: across runs (docs/DEFINITIONS.md section 9). Pure numpy; reads the Stage-3 tables of many runs.
 
     run sets      runs of the same project, potential, host, solute, character, temperature and coexistence line,
-                  ordered by the offset Delta. Bulk controls are not part of a set. Within a set, the "up" family is
+                  ordered by the offset Delta; runs WITHOUT a coexistence line (coex_line none, D4 section 26) form their
+                  own sets, ordered by dmu / kT (same tolerance; columns delta, delta_2 empty, dmu and dmu_2 always
+                  written). Bulk controls are not part of a set. Within a set, the "up" family is
                   bottom-up + seeded starts, the "down" family top-down starts (code decision, v0.2).
     uptake        n_up = Delta ln c_C / Delta ln x_ref between neighbouring offsets of one family, for every reference
                   x_ref the runs share (c_B: window mean of the in-cell far field; x_iso: manifest, no error; x_bc: the
@@ -32,10 +34,11 @@ from .results import (PAPER_HOLD, STATUS_DEFINITION, STATUS_PROPOSAL, ProposalAs
                       check_headline_status, read_table)
 
 SET_KEYS = ("project", "potential", "host_element", "solute_element", "character", "temperature", "coex_line")
-DELTA_SAME = 1e-3  # two runs are "at the same Delta" if their offsets differ by less than this
+DELTA_SAME = 1e-3  # two runs are "at the same Delta" (or, without a line, the same dmu / kT) if they differ by less
 STAGE4_COLUMNS = ("analysis", "project", "potential", "host", "solute", "character", "temperature", "family", "delta",
                   "delta_2", "quantity", "region", "basis", "ref", "role", "value", "error", "status", "runs", "flags",
-                  "paper_flag", "definition_set", "proposal_set", "tool_version")
+                  "paper_flag", "definition_set", "proposal_set", "tool_version", "dmu", "dmu_2")   # dmu: v0.4 (D4 26.5)
+K_B = 8.617333262e-5  # eV/K, as in disegreg.manifest
 
 
 # ------------------------------------------------------------------------------------------------------------ runs
@@ -55,8 +58,29 @@ class Run:
         return self.manifest.get(key)
 
     @property
+    def has_coex_line(self) -> bool:
+        return self.manifest.get("coex_line") != "none"
+
+    @property
     def delta(self) -> float:
-        return float(self.manifest.get("delta", np.nan))
+        """Delta of the manifest; NaN without a coexistence line (D4 section 26)."""
+        v = self.manifest.get("delta")
+        return float(v) if v is not None and self.has_coex_line else float("nan")
+
+    @property
+    def delta_out(self):
+        """Delta as written to the Stage-4 table: '' without a coexistence line."""
+        return self.delta if self.has_coex_line else ""
+
+    @property
+    def dmu(self) -> float:
+        v = self.manifest.get("dmu")
+        return float(v) if v is not None else float("nan")
+
+    @property
+    def order(self) -> float:
+        """Order / grouping variable inside a run set: Delta; dmu / kT without a coexistence line (D4 section 26.5)."""
+        return self.delta if self.has_coex_line else self.dmu / (K_B * float(self.manifest["temperature"]))
 
     @property
     def is_bulk_control(self) -> bool:
@@ -122,13 +146,13 @@ def load_runs(stage3_files) -> tuple[list[Run], str]:
 
 
 def run_sets(runs) -> dict:
-    """{set key: runs sorted by Delta}; bulk controls are left out."""
+    """{set key: runs sorted by Delta (without a coexistence line: by dmu / kT)}; bulk controls are left out."""
     out = {}
     for r in runs:
         if r.is_bulk_control:
             continue
         out.setdefault(tuple(r[k] for k in SET_KEYS), []).append(r)
-    return {k: sorted(v, key=lambda r: (r.delta, r.run_id)) for k, v in sorted(out.items(), key=lambda kv: str(kv[0]))}
+    return {k: sorted(v, key=lambda r: (r.order, r.run_id)) for k, v in sorted(out.items(), key=lambda kv: str(kv[0]))}
 
 
 def _base(set_key, **kw):
@@ -170,7 +194,7 @@ def uptake_rows(set_key, runs) -> list[dict]:
         series = [r for r in runs if r.family == fam]
         groups = []  # runs of this family grouped by offset
         for r in series:
-            if groups and abs(r.delta - groups[-1][0].delta) < DELTA_SAME:
+            if groups and abs(r.order - groups[-1][0].order) < DELTA_SAME:
                 groups[-1].append(r)
             else:
                 groups.append([r])
@@ -190,7 +214,8 @@ def uptake_rows(set_key, runs) -> list[dict]:
                     flags = "; ".join(x for x in (flags, "x_ref error unknown (taken as 0)") if x)
                 if several:
                     flags = "; ".join(x for x in (flags, "several runs at one offset") if x)
-                rows.append(_base(set_key, analysis="uptake", family=fam, delta=a.delta, delta_2=b.delta,
+                rows.append(_base(set_key, analysis="uptake", family=fam, delta=a.delta_out, delta_2=b.delta_out,
+                                  dmu=a.dmu, dmu_2=b.dmu,
                                   quantity="n_up", region="C", ref=ref, value=n, error=e, status=STATUS_DEFINITION,
                                   runs=f"{a.run_id}|{b.run_id}", flags=flags, paper_flag=_paper(a, b)))
     return rows
@@ -198,14 +223,15 @@ def uptake_rows(set_key, runs) -> list[dict]:
 
 # ------------------------------------------------------------------------------------------------------ hysteresis
 def hysteresis_rows(set_key, runs, params: dict) -> list[dict]:
-    """bottom-up vs top-down at the same Delta (seeded runs are not compared: their history is neither)."""
+    """bottom-up vs top-down at the same Delta, or the same dmu / kT without a line (seeded runs are not compared: their
+    history is neither)."""
     up = [r for r in runs if r["start_type"] == "bottom-up"]
     down = [r for r in runs if r["start_type"] == "top-down"]
     factor = float(params["factor"]) if params.get("factor") is not None else None   # None: D1, differences only
     rows = []
     for a in up:
         for b in down:
-            if abs(a.delta - b.delta) >= DELTA_SAME:
+            if abs(a.order - b.order) >= DELTA_SAME:
                 continue
             for q, region, basis in params["quantities"]:
                 refs = sorted(set(a.refs()) & set(b.refs())) if q == "Gamma" else [""]
@@ -213,7 +239,8 @@ def hysteresis_rows(set_key, runs, params: dict) -> list[dict]:
                     va, sa = a.value(q, region, basis, ref)
                     vb, sb = b.value(q, region, basis, ref)
                     diff, err = va - vb, float(np.hypot(sa, sb))
-                    common = dict(analysis="hysteresis", delta=a.delta, delta_2=b.delta, region=region, basis=basis,
+                    common = dict(analysis="hysteresis", delta=a.delta_out, delta_2=b.delta_out, dmu=a.dmu, dmu_2=b.dmu,
+                                  region=region, basis=basis,
                                   ref=ref, runs=f"{a.run_id}|{b.run_id}", flags=_flags(a, b), paper_flag=_paper(a, b))
                     rows.append(_base(set_key, quantity=f"{q}_up_minus_down", value=diff, error=err,
                                       status=STATUS_DEFINITION, **common))
@@ -243,7 +270,8 @@ def mclean_rows(set_key, runs, energy_core, n_missing: float, site_info: dict) -
             sp = abs(p.dc_dx) * sx if np.isfinite(sx) else float("nan")
             ratio = c / p.c_C if p.c_C > 0 else float("nan")
             sr = ratio * np.hypot(sc / c if c > 0 else np.nan, sp / p.c_C if np.isfinite(sp) else 0.0)
-            common = dict(analysis="mclean", family=r.family, delta=r.delta, region="C", ref=ref, runs=r.run_id,
+            common = dict(analysis="mclean", family=r.family, delta=r.delta_out, dmu=r.dmu, region="C", ref=ref,
+                          runs=r.run_id,
                           flags="; ".join(x for x in (_flags(r), site_info.get("flags", "")) if x),
                           paper_flag=_paper(r), status=STATUS_DEFINITION)
             rows.append(_base(set_key, quantity="c_C_mclean", value=p.c_C, error=sp, **common))
@@ -266,7 +294,8 @@ def xbc_error_rows(set_key, runs, radii) -> list[dict]:
             n_in = r.value("N_inside", f"{float(R):g}", "r")[0]
             g, sg = r.value("Gamma", f"{float(R):g}", "r", "x_bc")
             e_x = n_in / L * sx if np.isfinite(sx) else float("nan")
-            rows.append(_base(set_key, analysis="x_bc_error", family=r.family, delta=r.delta, quantity="Gamma_error_total",
+            rows.append(_base(set_key, analysis="x_bc_error", family=r.family, delta=r.delta_out, dmu=r.dmu,
+                              quantity="Gamma_error_total",
                               region=f"{float(R):g}", basis="r", ref="x_bc", value=float(np.hypot(sg, e_x)),
                               error=e_x, status=STATUS_DEFINITION, runs=r.run_id, flags=_flags(r), paper_flag=_paper(r)))
     return rows

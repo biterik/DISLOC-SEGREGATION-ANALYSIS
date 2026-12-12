@@ -39,7 +39,7 @@ def test_unknown_label():
 
 def test_cli_version(capsys):
     assert main(["version"]) == 0
-    assert "definition set D3" in capsys.readouterr().out
+    assert "definition set D4" in capsys.readouterr().out
 
 
 def test_d2_is_d1_plus_new_sections():
@@ -47,7 +47,7 @@ def test_d2_is_d1_plus_new_sections():
     import yaml
 
     d1, d2 = load_definitions("D1"), load_definitions("D2")
-    assert d2.label == "D2" and d2["extends"] == "D1" and available() == ["D1", "D2", "D3"]
+    assert d2.label == "D2" and d2["extends"] == "D1" and available() == ["D1", "D2", "D3", "D4"]
     for k, v in d1.params.items():
         if k not in ("label", "status"):
             assert d2[k] == v, k                                   # every D1 parameter, value for value
@@ -72,8 +72,22 @@ def test_d2_is_d1_plus_new_sections():
     assert hashlib.sha256(raw).hexdigest() == d1.sha256 and yaml.safe_load(raw)["label"] == "D1"
 
 
-def test_default_is_d3():
+def test_default_is_d4():
     from disegreg.definitions import DEFAULT_LABEL, label_number
 
-    assert DEFAULT_LABEL == "D3" and load_definitions().label == "D3"   # Erik 2 Dec 2026 (D3-9)
+    assert DEFAULT_LABEL == "D4" and load_definitions().label == "D4"   # Erik 12 Dec 2026 (N6)
     assert label_number("D2") == 2 and label_number("D10") == 10 and label_number("P-v0.2") is None
+
+
+def test_d4_is_d3_plus_section_26():
+    """D4 (Erik 12 Dec 2026) = D3 rev. 1 unchanged + section 26 (runs without a coexistence line)."""
+    d3, d4 = load_definitions("D3"), load_definitions("D4")
+    assert d4.label == "D4" and d4["extends"] == "D3" and d4.status.startswith("rev. 1")
+    for k, v in d3.params.items():
+        if k not in ("label", "status", "extends"):
+            assert d4[k] == v, k                                   # every D3 parameter, value for value
+    assert set(d4.params) - set(d3.params) == {"no_coexistence_line"}
+    nl = d4["no_coexistence_line"]
+    assert nl["requires_bulk_control"] is True and nl["primary_order"] == ["x_bc"]
+    assert nl["stage4_order"] == "dmu_over_kT" and "section 26" in nl["no_primary_flag"]
+    assert nl["not_applicable"] == "not applicable (no coexistence line)"

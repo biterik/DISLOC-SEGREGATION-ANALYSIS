@@ -63,12 +63,13 @@ DIAG_IV_NOT_USABLE = "not usable: bulk control smaller than the dislocation cell
 DIAG_IV_PENDING = "bulk control available; test not yet defined ([PROPOSAL v0.2] P6)"
 
 
-def diagnostic_iv(definitions, delta: float, x_bc_info: dict | None) -> str:
+def diagnostic_iv(definitions, delta: float | None, x_bc_info: dict | None) -> str:
     """Value of the column diagnostic_iv for one run.
     No bulk-control table (none named, not found, or x_bc only from the command line) or a bulk control of unknown size:
     "not tested" -- with D2 (section 17) for every Delta, with D1 (section 5) only for Delta > 0 (else empty).
     Bulk control smaller than the dislocation cell: "not usable" (D2 section 15); under D1 it is no bulk control (rule above).
-    Same size or larger: the test itself is [PROPOSAL v0.2] P6, not defined yet."""
+    Same size or larger: the test itself is [PROPOSAL v0.2] P6, not defined yet.
+    ``delta`` None (no coexistence line, D4 section 26.4) counts as "not above coexistence"."""
     p = getattr(definitions, "params", definitions)
     smaller_is_bc = bool((p.get("bulk_control") or {}).get("smaller_cell_allowed", False))   # D2 yes, D1 no
     if x_bc_info is not None and "enough_solute" in x_bc_info and x_bc_info.get("smaller") is not None:
@@ -78,7 +79,7 @@ def diagnostic_iv(definitions, delta: float, x_bc_info: dict | None) -> str:
             return DIAG_IV_NOT_USABLE
         # D1: a smaller cell is no bulk control -> the rule for runs without one (below)
     rule = (p.get("diagnostic_iv") or {}).get("not_tested_without_bulk_control", "delta_positive")
-    if rule == "all" or float(delta) > 0:
+    if rule == "all" or (delta is not None and float(delta) > 0):
         return DIAG_IV_NOT_TESTED
     return ""
 
@@ -200,9 +201,11 @@ RESULTS_COLUMNS = ("project", "run_id", "potential", "host", "solute", "characte
                    "quantity", "region", "basis", "ref", "role", "value", "error", "n_samples", "flat", "flat_rev3_sem",
                    "run_converged", "window_fraction", "drift_criterion", "check_required", "paper_flag", "bulk_control",
                    "x_ref_source", "definition_set", "tool_version", "status", "diagnostic_iv",
-                   "ref_flag", "far_field_vs_coex", "tensile_half")   # last three: D3 (empty for D1, D2)
+                   "ref_flag", "far_field_vs_coex", "tensile_half",   # these three: D3 (empty for D1, D2)
+                   "dmu", "coex_line")   # v0.4: dmu (eV) and the coexistence line of the run (delta empty for coex_line none)
 RUN_FIELDS = {"project": "project", "potential": "potential", "host": "host_element", "solute": "solute_element",
-              "character": "character", "temperature": "temperature", "delta": "delta", "start_type": "start_type"}
+              "character": "character", "temperature": "temperature", "delta": "delta", "start_type": "start_type",
+              "dmu": "dmu", "coex_line": "coex_line"}
 
 
 def collect_runs(stage3_files) -> tuple[list[dict], dict]:
@@ -220,7 +223,7 @@ def collect_runs(stage3_files) -> tuple[list[dict], dict]:
         man = prov.get("manifest_data", {})
         s3 = prov.get("stage3", {})
         labels.add(prov.get("definition_set"))
-        meta = {k: man.get(v, "") for k, v in RUN_FIELDS.items()}
+        meta = {k: ("" if man.get(v) is None else man.get(v)) for k, v in RUN_FIELDS.items()}
         hr, cr = s3.get("headline_radius", 20.0), s3.get("check_radius", 40.0)
         for r in read_table(f):
             rows.append({**meta, "run_id": r["run_id"], "quantity": r["quantity"], "region": r["region"],

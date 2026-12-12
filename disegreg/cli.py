@@ -49,7 +49,8 @@ def _cmd_manifest(args) -> int:
                 print(f"  - {e}")
         else:
             n = len(m.dump_files())
-            print(f"OK      {m.path}  ({m['run_id']}, Delta = {m['delta']:+.2f}, {n} dump file(s) found)")
+            off = f"Delta = {m.delta:+.2f}" if m.delta is not None else "no coexistence line"
+            print(f"OK      {m.path}  ({m['run_id']}, {off}, {n} dump file(s) found)")
     return 1 if bad else 0
 
 
@@ -91,7 +92,7 @@ def find_x_bc(run_id: str, label: str, folders, min_solute: int = 100):
                 "n_solute": n_sol, "min_solute": min_solute, "enough_solute": bool(n_sol >= min_solute),
                 "n_atoms": s3.get("n_atoms"), "last_md_step": s3.get("last_md_step"),
                 "swap_attempts_per_atom_per_step": s3.get("swap_attempts_per_atom_per_step"),
-                "dmu": mb.get("dmu"), "temperature": mb.get("temperature"),
+                "dmu": mb.get("dmu"), "temperature": mb.get("temperature"), "coex_line": mb.get("coex_line"),
                 "a_cell": mb.get("a_cell"), "z_boundary": mb.get("z_boundary"), "cell_type": mb.get("cell_type")}
     return None
 
@@ -106,7 +107,7 @@ def samebox_check(info: dict, n_atoms_run: int, last_md_step_run, definitions, m
     sb = definitions["bulk_control_samebox"]
     out = bulk_control_check(info, n_atoms_run, last_md_step_run, definitions,
                              manifest.get("swap_attempts_per_atom_per_step"),
-                             {"dmu": manifest.get("dmu"), "temperature": manifest.get("temperature")})
+                             _run_state(manifest, definitions))
     # size rules of section 15 are about x_bc and diagnostic (iv); for x_sb only the reasons below count
     out["reasons"] = [r for r in out["reasons"] if "smaller than the dislocation cell" not in r]
     if info.get("cell_type") not in (None, "bulk_control_samebox"):
@@ -126,6 +127,15 @@ def samebox_check(info: dict, n_atoms_run: int, last_md_step_run, definitions, m
     out["flags"] = [] if out["accepted"] else ["x_sb NOT accepted (" + "; ".join(out["reasons"]) + "): diagnostic only"]
     out.pop("diagnostic_iv", None)
     return out
+
+
+def _run_state(manifest, definitions) -> dict:
+    """What a control must share with the run: dmu and T (DEFINITIONS 5); from D4 on also whether there is a coexistence
+    line at all (D4 section 26: a run without a line only with a control without a line, and vice versa)."""
+    state = {"dmu": manifest.get("dmu"), "temperature": manifest.get("temperature")}
+    if "no_coexistence_line" in getattr(definitions, "params", definitions):
+        state["coex_line"] = manifest.get("coex_line")
+    return state
 
 
 def bulk_control_check(x_bc_info: dict, n_atoms_run: int, last_md_step_run, definitions, swap_rate_run=None,
@@ -185,6 +195,13 @@ def bulk_control_check(x_bc_info: dict, n_atoms_run: int, last_md_step_run, defi
                 out["reasons"].append(f"{key} of the bulk control or of the run unknown")
             elif abs(float(vb) - float(vr)) > 1e-6:
                 out["reasons"].append(f"{key} differs: bulk control {vb:g} {unit}, run {vr:g} {unit} (DEFINITIONS 5)")
+        if "coex_line" in run_state:   # D4 section 26.1: with a line vs without a line (two lines are not compared)
+            from .manifest import NO_LINE
+
+            lb_, lr_ = x_bc_info.get("coex_line"), run_state["coex_line"]
+            if (lb_ == NO_LINE) != (lr_ == NO_LINE):
+                out["reasons"].append(f"coexistence line differs: bulk control coex_line {lb_!r}, run {lr_!r} "
+                                      f"({label} section 26)")
     if out["reasons"]:
         out["accepted"] = False
     if out["same_run_length"] is False and out["accepted"]:
@@ -285,7 +302,13 @@ def _cmd_analyse(args) -> int:
     # bulk controls first, so the runs naming one find its x_bc (v0.2: automatic x_bc)
     manifests = sorted((load_manifest(mf) for mf in args.manifests), key=lambda m: not m.is_bulk_control)
     bulk_dirs = [Path(args.out).expanduser()] + [Path(b).expanduser() for b in (args.bulk_dir or [])]
+    nl_par = d.params.get("no_coexistence_line")   # D4 section 26 (None for D1-D3)
     for m in manifests:
+        if not m.has_coex_line and nl_par is None:
+            print(f"{m['run_id']}: coex_line none (no coexistence line) needs definition set D4 or later (section 26); "
+                  f"{d.label} has no Delta-free rules -- not analysed")
+            status = 1
+            continue
         if m.is_bulk_control:
             status |= _analyse_bulk(m, d, root, env, tv, args, props)
             continue
@@ -353,8 +376,7 @@ def _cmd_analyse(args) -> int:
         # is the bulk control acceptable (size, run length; D2 section 15)? Only for a bulk control found as a table
         if x_bc_info is not None and "enough_solute" in x_bc_info:
             x_bc_info.update(bulk_control_check(x_bc_info, snap.n_atoms, max(s["md_step"] for s in snaps), d,
-                                                m.get("swap_attempts_per_atom_per_step"),
-                                                {"dmu": m.get("dmu"), "temperature": m.get("temperature")}))
+                                                m.get("swap_attempts_per_atom_per_step"), _run_state(m, d)))
             for fl in x_bc_info["flags"]:
                 print(f"  bulk control: {fl}")
             if x_bc_info["smaller"] and x_bc_info["accepted"]:
@@ -398,18 +420,25 @@ def _cmd_analyse(args) -> int:
             from .cellstrain import reference_roles
 
             rr_par = d["reference_roles"]
+            if not m.has_coex_line:   # D4 section 26.2: only an accepted x_bc can be primary
+                rr_par["primary_order"] = list(nl_par["primary_order"])
             ref_roles = reference_roles([*refs, "c_B"], has_bc, rr_par)   # c_B: added in Stage 2 (c_B_ref)
             prim = next((k for k, v in ref_roles.items() if v == "primary"), None)
             if prim == "x_iso":
                 ref_flags["x_iso"] = rr_par["short_isotherm_flag"]
+            if prim is None and not m.has_coex_line:   # no accepted bulk control: no primary reference, no headline
+                ref_flags.update({k: nl_par["no_primary_flag"] for k in [*refs, "c_B"]})
             rule_text = (f"{d.label} section 19: primary reference {prim or 'none'}"
                          + (f" ({rr_par['short_isotherm_flag']})" if prim == "x_iso" else "")
                          + "; c_B diagnostic only" + ("; x_sb (same-box control) as check" if XSB in refs else ""))
+            if not m.has_coex_line:
+                rule_text += (f"; no coexistence line ({d.label} section 26): x_bc is the only possible primary reference"
+                              + ("" if prim else f" -- {nl_par['no_primary_flag']}"))
         if x_bc_info is not None and x_bc_info.get("accepted") is False:
             rule_text += "; bulk control not accepted: " + "; ".join(x_bc_info.get("reasons", []))
         hold = "" if has_bc else paper_hold({**m.data, "bulk_control": None},
                                             ref_rule.get("paper_hold_without_bulk_control"))
-        diag_iv = diagnostic_iv(d, float(m["delta"]), x_bc_info)   # DEFINITIONS 5; D2 sections 15, 17
+        diag_iv = diagnostic_iv(d, m.delta, x_bc_info)   # DEFINITIONS 5; D2 sections 15, 17 (D4 26.4: None = no line)
         out = Path(args.out).expanduser() / f"{m['run_id']}_stage2_{d.label}.csv"
         prov = {"environment": env, "tool_version": tv, "definition_set": d.label, "definitions_sha256": d.sha256,
                 "definitions_status": d.status, "manifest": str(m.path), "manifest_data": m.data,
@@ -452,8 +481,9 @@ def _cmd_analyse(args) -> int:
             xbc = (x_bc_info["value"], x_bc_info.get("sem", float("nan"))) if has_bc and x_bc_info else None
             if xbc is None and has_bc and "x_bc" in refs:
                 xbc = (refs["x_bc"], float("nan"))
-            extra, cs_info = stage3_rows(rows3, float(m["delta"]), refs, xbc, d["cell_strain"], m.get("x_coex"),
-                                         m.get("x_coex_error"))
+            extra, cs_info = stage3_rows(rows3, m.delta, refs, xbc, d["cell_strain"], m.get("x_coex"),
+                                         m.get("x_coex_error"),
+                                         not_applicable=None if m.has_coex_line else nl_par["not_applicable"])
             for r in extra:
                 r.update(run_id=m["run_id"], definition_set=d.label, tool_version=tv)
             rows3 += extra
@@ -489,8 +519,9 @@ def _cmd_analyse(args) -> int:
             cs_ = next((r["mean"] for r in rows3 if r["quantity"] == "c_Bstar"), float("nan"))
             print(f"  cell strain ({d.label}): c_B- {cb['B-']:.5g}, c_B+ {cb['B+']:.5g}, c_B* {cs_:.5g}; tensile half "
                   f"{info3['tensile_half'] or '?'}; far field vs x_coex: {info3['far_field_vs_coex']}"
-                  + (f"; Delta_eff {info3['Delta_eff']:+.3f} (Delta {float(m['delta']):+.3f})"
-                     if "Delta_eff" in info3 else ""))
+                  + (f"; Delta_eff {info3['Delta_eff']:+.3f} (Delta {m.delta:+.3f})"
+                     if "Delta_eff" in info3 else "")
+                  + ("" if m.has_coex_line else "; no coexistence line: Delta, Delta_eff not applicable"))
     return status
 
 
@@ -620,7 +651,7 @@ def _cmd_across(args) -> int:
 
 
 def _cmd_plot(args) -> int:
-    """disegreg plot gamma | timeseries | delta | uptake | regions (house style, PNG/PDF)."""
+    """disegreg plot gamma | timeseries | delta | xref | uptake | regions | alongline (house style, PNG/PDF)."""
     import json
 
     import numpy as np
@@ -674,10 +705,30 @@ def _cmd_plot(args) -> int:
         f = Path(args.input)  # results table of `disegreg table`
         q, region, basis, ref = (args.quantity.split(":") + ["", "", ""])[:4]
         rows = [r for r in read_table(f) if (r["quantity"], r["region"], r["basis"], r["ref"]) == (q, region, basis, ref)]
+        no_line = sorted({r["run_id"] for r in rows if r["delta"] == ""})
+        if no_line:
+            print(f"{len(no_line)} run(s) without a coexistence line left out (no Delta; use 'disegreg plot xref'): "
+                  + ", ".join(no_line))
+        rows = [r for r in rows if r["delta"] != ""]
         for r in rows:
             r["delta"] = float(r["delta"])
         fig = plotting.vs_delta(rows, ylabel=plotting.quantity_label(args.quantity), log=args.log)
         out = args.out or f.with_name(f.stem + "_vs-delta_" + args.quantity.replace(":", "-").rstrip("-"))
+    elif kind == "xref":
+        f = Path(args.input)  # results table of `disegreg table`
+        q, region, basis, ref = (args.quantity.split(":") + ["", "", ""])[:4]
+        allrows = read_table(f)
+        xr = {r["run_id"]: float(r["value"]) for r in allrows if r["quantity"] == "x_ref" and r["ref"] == args.xref}
+        rows = [r for r in allrows if (r["quantity"], r["region"], r["basis"], r["ref"]) == (q, region, basis, ref)]
+        missing = sorted({r["run_id"] for r in rows if r["run_id"] not in xr})
+        if missing:
+            print(f"{len(missing)} run(s) without reference {args.xref} left out: " + ", ".join(missing))
+        rows = [{**r, "x": xr[r["run_id"]]} for r in rows if r["run_id"] in xr]
+        if not rows:
+            print(f"no rows for {args.quantity} with a reference {args.xref} in {f}")
+            return 1
+        fig = plotting.vs_xref(rows, ylabel=plotting.quantity_label(args.quantity), xref=args.xref, log=args.log)
+        out = args.out or f.with_name(f.stem + f"_vs-{args.xref}_" + args.quantity.replace(":", "-").rstrip("-"))
     elif kind == "uptake":
         f = Path(args.input)  # Stage-4 table of `disegreg across`
         rows = read_table(f)
@@ -828,15 +879,18 @@ def main(argv=None) -> int:
     px.add_argument("--cache", help="Stage-1 cache folder for the 0 K cells (default: $DISEGREG_CACHE or the agreed location)")
     px.add_argument("--definitions", default=None, help="definition set label or YAML path (default: the tables' own)")
     px.set_defaults(func=_cmd_across)
-    pp = sub.add_parser("plot", help="plots in the house style: gamma | timeseries | delta | uptake | regions | alongline")
-    pp.add_argument("kind", choices=("gamma", "timeseries", "delta", "uptake", "regions", "alongline"))
-    pp.add_argument("input", help="gamma: <run>_gammaR_<D>.csv; timeseries: <run>_stage2_<D>.csv; delta, regions: results "
-                    "table of `disegreg table`; uptake: Stage-4 table of `disegreg across`")
+    pp = sub.add_parser("plot", help="plots in the house style: gamma | timeseries | delta | xref | uptake | regions | "
+                        "alongline")
+    pp.add_argument("kind", choices=("gamma", "timeseries", "delta", "xref", "uptake", "regions", "alongline"))
+    pp.add_argument("input", help="gamma: <run>_gammaR_<D>.csv; timeseries: <run>_stage2_<D>.csv; delta, xref, regions: "
+                    "results table of `disegreg table`; uptake: Stage-4 table of `disegreg across`")
     pp.add_argument("--quantity", default="N_sol_inside:20:r",
-                    help="quantity:region:basis:ref (timeseries, delta), e.g. c:C or Gamma:20:r:x_iso")
+                    help="quantity:region:basis:ref (timeseries, delta, xref), e.g. c:C or Gamma:20:r:x_bc")
+    pp.add_argument("--xref", default="x_bc",
+                    help="xref: the reference composition on the x axis (x_bc, x_iso, c_B, given; default x_bc)")
     pp.add_argument("--ref", nargs="*", help="only these references (gamma, uptake)")
     pp.add_argument("--run", help="run id (regions)")
-    pp.add_argument("--log", action="store_true", help="logarithmic y axis (delta)")
+    pp.add_argument("--log", action="store_true", help="logarithmic y axis (delta, xref)")
     pp.add_argument("--out", help="output file name without extension (default: next to the input)")
     pp.add_argument("--format", nargs="+", default=["png"], help="png and/or pdf (default png)")
     pp.set_defaults(func=_cmd_plot)
