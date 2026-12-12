@@ -117,15 +117,17 @@ def test_cli_no_line_end_to_end(tmp_path, monkeypatch, capsys):
 
     for i, name in enumerate(("NPT", "NPT2", "NPTL")):
         mk(name, lambda k, i=i: _bulk_snapshot(10 * i + k, 0.03, True))
+    mk("SBN", lambda k: _bulk_snapshot(50 + k, 0.031, False))
     for i, name in enumerate(("RUN", "RUN2", "RUN3", "RUNL", "RUNX")):
         mk(name, lambda k, i=i: strained_snapshot(seed=10 * i + k)[0])
     monkeypatch.setattr(cache_mod, "get_snapshot", lambda dump, d, **kw: snaps[Path(dump).name + Path(dump).parent.name])
     z0 = float(strained_snapshot()[5])
-    n_bc = _bulk_snapshot(0, 0.02, True).n_atoms
+    n_bc, n_sb = _bulk_snapshot(0, 0.02, True).n_atoms, _bulk_snapshot(0, 0.02, False).n_atoms
     dis = {**DIS, "z_gp": z0, "x_iso": 0.016, "x_iso_source": "t"}
     ms = {"NPT": _no_line("NPT", "NPT", cell_type="bulk_control", n_atoms=n_bc),
           "NPT2": _no_line("NPT2", "NPT2", cell_type="bulk_control", n_atoms=n_bc, dmu=0.55, dmu_lammps=0.55),
           "NPTL": _manifest("NPTL", "NPTL", cell_type="bulk_control", n_atoms=n_bc),
+          "SBN": _no_line("SBN", "SBN", cell_type="bulk_control_samebox", n_atoms=n_sb),
           "RUN": _no_line("RUN", "RUN", bulk_control="NPT", x_ref_source="bulk_control", **dis),
           "RUN2": _no_line("RUN2", "RUN2", bulk_control="NPT2", x_ref_source="bulk_control", dmu=0.55, dmu_lammps=0.55,
                            **dis),
@@ -133,7 +135,9 @@ def test_cli_no_line_end_to_end(tmp_path, monkeypatch, capsys):
                                                                                                 "start_type": "top-down"}),
           "RUNL": _manifest("RUNL", "RUNL", bulk_control="NPTL", x_ref_source="bulk_control", **dis),
           # a run without a line naming a control WITH a line: the control is not accepted (26.1)
-          "RUNX": _no_line("RUNX", "RUNX", bulk_control="NPTL", x_ref_source="bulk_control", **dis)}
+          # ... even with an accepted same-box control, every Gamma row is then diagnostic (26.2)
+          "RUNX": _no_line("RUNX", "RUNX", bulk_control="NPTL", bulk_control_samebox="SBN", x_ref_source="bulk_control",
+                           **dis)}
     files = []
     for name, m in ms.items():
         assert manifest.validate(m) == [], (name, manifest.validate(m))
@@ -170,10 +174,11 @@ def test_cli_no_line_end_to_end(tmp_path, monkeypatch, capsys):
     # 26.1 / 26.2: control with a line not accepted -> no primary reference, nothing headline, every ref flagged
     px = prov("RUNX")
     assert px["x_bc"]["accepted"] is False and any("coexistence line differs" in r for r in px["x_bc"]["reasons"])
-    assert "primary" not in px["stage3"]["ref_roles"].values()
+    assert px["x_sb"]["accepted"] and set(px["stage3"]["ref_roles"].values()) == {"diagnostic"}
+    assert set(px["stage3"]["ref_flags"]) >= {"x_sb", "c_B_half", "c_B", "x_iso", "x_bc_diagnostic"}
     assert set(px["stage3"]["ref_flags"].values()) == {d["no_coexistence_line"]["no_primary_flag"]}
-    assert {r["role"] for r in read_table(out / "RUNX_gammaR_D4.csv") if r["basis"] == "r"} <= {"diagnostic",
-                                                                                                "half_variant"}
+    gx = [r for r in read_table(out / "RUNX_gammaR_D4.csv") if r["basis"] == "r"]   # roles only under r (as in D3)
+    assert {r["role"] for r in gx} == {"diagnostic"} and {"x_sb", "c_B_half"} <= {r["ref"] for r in gx}
     # the run WITH a line is analysed exactly as under D3
     pl = prov("RUNL")["stage3"]
     assert pl["ref_roles"]["x_bc"] == "primary" and "Delta_eff" in pl and pl["far_field_vs_coex"].startswith("not tested")
@@ -208,3 +213,4 @@ def test_cli_no_line_end_to_end(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "px.png").is_file()
     assert "left out" not in capsys.readouterr().out   # RUNX has no Gamma vs x_bc at all (only x_bc_diagnostic)
     assert main(["plot", "uptake", str(tmp_path / "s4.csv"), "--out", str(tmp_path / "pu")]) == 0
+    assert "without a coexistence line left out" in capsys.readouterr().out

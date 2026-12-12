@@ -426,8 +426,9 @@ def _cmd_analyse(args) -> int:
             prim = next((k for k, v in ref_roles.items() if v == "primary"), None)
             if prim == "x_iso":
                 ref_flags["x_iso"] = rr_par["short_isotherm_flag"]
-            if prim is None and not m.has_coex_line:   # no accepted bulk control: no primary reference, no headline
-                ref_flags.update({k: nl_par["no_primary_flag"] for k in [*refs, "c_B"]})
+            if prim is None and not m.has_coex_line:   # no accepted bulk control: no primary reference, no headline;
+                ref_roles = {k: "diagnostic" for k in ref_roles}   # EVERY Gamma row diagnostic (26.2), x_sb, c_B_half too
+                ref_flags.update({k: nl_par["no_primary_flag"] for k in ref_roles})
             rule_text = (f"{d.label} section 19: primary reference {prim or 'none'}"
                          + (f" ({rr_par['short_isotherm_flag']})" if prim == "x_iso" else "")
                          + "; c_B diagnostic only" + ("; x_sb (same-box control) as check" if XSB in refs else ""))
@@ -732,6 +733,9 @@ def _cmd_plot(args) -> int:
     elif kind == "uptake":
         f = Path(args.input)  # Stage-4 table of `disegreg across`
         rows = read_table(f)
+        no_line = sorted({r["runs"] for r in rows if r["analysis"] == "uptake" and r["delta"] == ""})
+        if no_line:
+            print(f"{len(no_line)} uptake pair(s) without a coexistence line left out (no Delta): " + ", ".join(no_line))
         for r in rows:
             for k in ("value", "error", "delta", "delta_2"):
                 r[k] = float(r[k]) if r[k] != "" else float("nan")
