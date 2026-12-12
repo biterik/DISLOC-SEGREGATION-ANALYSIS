@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-DEFAULT_LABEL = "D3"   # v0.3: D3 = D2 rev. 3 unchanged + sections 18-25, cell strain (Erik 2 Dec 2026)
+DEFAULT_LABEL = "D4"   # v0.4: D4 = D3 rev. 1 unchanged + section 26, runs without a coexistence line (Erik 12 Dec 2026)
 _DIR = Path(__file__).resolve().parent
 
 

@@ -50,7 +50,8 @@ value given with `--x-ref`). Without a bulk control every such number exists for
 - `check_required`: the fallback axis was active in the window -> quote Gamma(40 A) (`role` check) next to Gamma(20 A).
 - `paper_flag` = "no paper number before bulk control" (ACE Ni-Cu without a bulk control): do not put that run's
   enrichments or Gamma into the paper.
-- Quote numbers with the definition set (D3 since v0.3.0) and the tool version from the provenance file. Under D3 quote only
+- Quote numbers with the definition set (D4 since v0.4.0; D3 numbers are unchanged in D4) and the tool version from the
+  provenance file. Under D3 / D4 quote only
   rows with role `headline` / `check` (they exist only for the primary reference, see the v0.3 additions below).
 
 ## Project notes
@@ -60,6 +61,22 @@ value given with `--x-ref`). Without a bulk control every such number exists for
 | Cu-AT-DISLOCS-Ni-EAM-MEAM-ACE (Ni-Cu) | `nCu_interior` | +1 (fix atom/swap) | builder metadata: 00_CORRECTED-CELLS-A0-3.52 gate reports (glide gap at a = 3.52 A: scale by a_cell / 3.52) |
 | Nb-Au-AT-DISLOCS-Ni-ACE-EAM | `nSol_interior` | +1 (DMU = mu_Nb - mu_Ni) | EAM-X Au counts are tiny (x ~ 1e-5): x_ref from the isotherm (dilute law), not from a bulk control |
 | TURLO-REDO (Cu-Zr) | `NZr_mcgroup` | -1 (fix sgcmc: DMU_SGC = -dmu) | free (111) z faces; complexion runs are `mixed`; PTM label 4 = icosahedral |
+
+## v0.4 additions (definition set D4 -- runs without a coexistence line; docs/DEFINITIONS.md section 26)
+- Output files become `<run_id>_stage2_D4.csv` etc.; for a run WITH a coexistence line every number is the D3 number.
+- A run at a temperature where the potential has NO first-order miscibility gap (at or above the critical point, e.g. the
+  Ni-Cu 0.5 T_m rows of SEG-HALF-TM) has no dmu_coex and no Delta. Its manifest (and its bulk control's manifest) says
+  ```yaml
+  coex_line: none
+  dmu_coex_source: "no first-order gap at 850 K (POTENTIAL-AUDIT thread 13, HALF-TM-RUN-TABLE_2026-12-12.dat)"
+  ```
+  and leaves out `dmu_coex`, `delta`, `x_coex`, `x_coex_error`, `x_coex_source` (giving one of them is an error).
+  `dmu_coex_source` must give the reason. Such a run MUST name a bulk control with `x_ref_source: bulk_control`
+  (isotherm refused), and the bulk control must have `coex_line: none` too.
+- In the outputs: `delta` empty, no `Delta_eff`, `far_field_vs_coex` = "not applicable (no coexistence line)". If the bulk
+  control is not accepted, the run has NO headline number (`ref_flag` says why). Stage 4 orders such runs by dmu
+  (columns `dmu`, `dmu_2`). To compare with your 300 K rows use `disegreg plot xref <results table> --quantity
+  Gamma:20:r:x_bc` (quantity vs x_bc on a log axis), not `plot delta`.
 
 ## v0.3 additions (branch v0.3-dev, definition set D3 -- cell strain; docs/DEFINITIONS.md sections 18-25)
 - Output files become `<run_id>_stage2_D3.csv` etc.; every D2 number in them is unchanged. What is new:

@@ -24,7 +24,7 @@ A = 3.52
 # ------------------------------------------------------------------------------------------------- the definition set
 def test_d3_is_d2_plus_cell_strain_sections():
     d2, d3 = load_definitions("D2"), load_definitions("D3")
-    assert available() == ["D1", "D2", "D3"] and d3.label == "D3" and d3["extends"] == "D2"
+    assert available() == ["D1", "D2", "D3", "D4"] and d3.label == "D3" and d3["extends"] == "D2"
     for k, v in d2.params.items():
         if k not in ("label", "status", "extends"):
             assert d3[k] == v, k                                    # every D2 parameter, value for value

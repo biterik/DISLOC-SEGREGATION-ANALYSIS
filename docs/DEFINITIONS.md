@@ -1,4 +1,4 @@
-# disegreg -- definitions (sets D1, D2 and D3)
+# disegreg -- definitions (sets D1, D2, D3 and D4)
 
 - **D1**, rev. 4 of 2026-11-24: final, released with disegreg v0.1.0 (and v0.1.1, same numbers). Sections 1-11.
 - **D2**, rev. 3 of 2026-11-26 (Erik): D1 rev. 4 UNCHANGED + sections 12-17 (McLean core sites, hysteresis criterion, error of
@@ -8,6 +8,9 @@
 - **D3**, rev. 1 of 2026-12-02 (Erik): D2 rev. 3 UNCHANGED + sections 18-25 (cell strain of the single-dislocation
   cells: per-half far field, reference roles, same-box control, Delta_eff, Gamma vs the local half, supersaturation flag,
   per-half order monitor, tensile half). Every D1/D2 quantity is computed identically in D3. Default from disegreg v0.3.0.
+- **D4**, rev. 1 of 2026-12-12 (Erik): D3 rev. 1 UNCHANGED + section 26 (runs WITHOUT a coexistence line: manifest
+  `coex_line: none`, bulk control required, Delta-dependent quantities "not applicable", Stage 4 ordered by dmu). Every
+  D1/D2/D3 quantity of a run WITH a coexistence line is computed identically in D4. Default from disegreg v0.4.0.
 
 Every number produced by `disegreg` carries the tool version (git hash) AND the definition-set label (D1, D2, ...).
 A change to anything in this file creates a new label; the paper's Methods section quotes the label it used.
@@ -490,6 +493,69 @@ each reference in the tables (column `role` for Gamma under r, and the new colum
   non-screw cells (Mendelev Nb, Lee-Shim Cu; d30, d60, d90) the layer counts give the UPPER half as tensile, their
   relative difference equals |b_y| / L_y to 3-4 digits (0.50 / 0.87 / 1.00 %), and b_y of the DXA total Burgers vector
   (line sense +X) is POSITIVE; screw cells: equal counts, b_y = 0.
+
+---
+
+# Definition set D4 (rev. 1, 12 Dec 2026): D3 rev. 1 + section 26 (runs without a coexistence line)
+Decided by Erik on 12 Dec 2026 from the change request
+`~/Desktop/SIMULATIONS/HANDOFF_2026-12-12_disegreg-no-coexistence-line-change-request_from-SEG-HALF-TM.md` (items N1-N7),
+workshop with the disegreg session the same evening. Sections 1-25 above are D4 too, unchanged: for every run WITH a
+coexistence line every quantity is defined and computed identically (D4.yaml repeats every D3 parameter value for value;
+tests/test_definitions.py; regression on the D3 regression set, regression/results/d4/). Parameter values:
+`disegreg/definitions/D4.yaml` (section no_coexistence_line). Default definition set from disegreg v0.4.0 (D1-D3 stay
+selectable; a `coex_line: none` manifest is refused by them).
+
+## Why
+The second-temperature campaign (SEG-HALF-TM) runs every Ni-X potential at T = 0.5 T_m. There, three Ni-Cu potentials
+(Fischer2018-EAM 850 K, Onat2013-EAM 780 K, LeeShim2004-MEAM 1000 K) have NO first-order miscibility gap: T is at or above
+the critical point (the highest temperature of the two-phase region), so Ni and Cu mix in any proportion. There is no
+coexistence line, hence no dmu_coex and no offset Delta = (dmu - dmu_coex)/kT. These runs are defined by their bulk solute
+fraction (the same bulk Cu fraction as the 300 K rows, Erik's decision H3 of SEG-HALF-TM), not by a distance to a line.
+The same holds for any potential above its critical temperature and for any alloy with complete solubility.
+
+## 26. Runs without a coexistence line (N1-N5)
+1. Manifest (N1): `coex_line: none`. Then `dmu_coex`, `delta`, `x_coex`, `x_coex_error` and `x_coex_source` are absent
+   (or null); a number in any of them is an error. `dmu_coex_source` stays required and holds the REASON (e.g. "no
+   first-order gap at 850 K (POTENTIAL-AUDIT thread 13, HALF-TM-RUN-TABLE_2026-12-12.dat)"). The Delta consistency check
+   of the manifest is skipped. The same applies to bulk-control and same-box-control manifests. A run with
+   `coex_line: none` accepts only controls with `coex_line: none`, and a run with a line only controls with a line
+   (checked when the run is analysed, as one more acceptance rule of section 15; pairs of two lines are not compared, as
+   in D3). Schema 1 is unchanged; every existing manifest stays valid.
+2. Reference (N2): a run with `coex_line: none` must name a bulk control and have `x_ref_source: bulk_control`
+   (`isotherm` is refused). Reason: there is no line to judge the short-isotherm bias against, and near the critical
+   point the bulk solute fraction reacts very strongly to dmu, so a short isotherm is even less reliable. Only an ACCEPTED
+   x_bc (sections 5 and 15) can be the primary reference (section 19); x_iso, if given, is diagnostic. If the bulk control
+   is not accepted (or its table is missing) the run has NO primary reference: every Gamma row has role "diagnostic"
+   (no headline, no check), and `ref_flag` reads "no accepted bulk control (no coexistence line, D4 section 26)".
+3. Not applicable (N3): Delta (results column `delta` empty), Delta_eff (section 21; not computed), the far-field
+   supersaturation flag (section 23; `far_field_vs_coex` = "not applicable (no coexistence line)", code NaN) and the plot
+   against Delta (such runs are left out, with a note). Everything else is computed as in D3: Gamma(R), enrichments vs
+   x_bc, regions, per-half far field and c_B* with `cell_offset_check` = c_B* / x_bc (the part of Delta_eff that needs
+   no line, ln(c_B* / x_bc), is its logarithm), order monitors, drift and window tests.
+4. Diagnostic (iv) (N4): rule of section 17 unchanged. With item 2 every such run has a bulk control, so the column reads
+   "bulk control available; test not yet defined ([PROPOSAL v0.2] P6)" (or "not usable" / "not tested" by the rules of
+   sections 15 and 17). A missing Delta counts as "not above coexistence" (relevant only for the D1 rule, which cannot
+   occur: D1-D3 refuse `coex_line: none`).
+5. Stage 4 (N5): `coex_line` is a run-set key (unchanged), so runs without a line form their own sets. Inside such a set
+   the runs are ordered and grouped by dmu / kT instead of Delta, with the same tolerance 1e-3 ("same offset" = same dmu
+   within 1e-3 kT); the uptake exponent n_up = Delta ln c_C / Delta ln x_ref, the hysteresis comparison, the McLean
+   prediction and the error of Gamma vs x_bc are otherwise unchanged (none of them uses Delta). The Stage-4 columns
+   `delta`, `delta_2` stay empty for such rows; new columns `dmu`, `dmu_2` (eV) are written for EVERY Stage-4 row. Sets
+   with a coexistence line are ordered and grouped by Delta exactly as in D3.
+- Not a definition, recorded for completeness: the results table gets the columns `dmu` and `coex_line`, and
+  `disegreg plot xref` plots a results quantity against a run's reference composition (default x_bc, log axis) -- the
+  natural common abscissa of runs at different temperatures matched by bulk solute fraction.
+
+## Revision log of D4
+- rev. 1 (12 Dec 2026, Erik): section 26 from N1-N5 of the SEG-HALF-TM change request, each as proposed by the disegreg
+  session in the workshop: N1 incl. the same-coex_line check of a run and its controls; N2 bulk control required, and
+  without an accepted one no primary reference; N3; N4 (no new rule); N5 dmu ordering inside sets without a line, new
+  columns dmu, dmu_2, with the plot option. N6: new label D4 (not D3 rev. 2: a released set is never changed). N7: release
+  as disegreg v0.4.0.
+  Same evening, after the code review (no value changed): 26.2 applied as written -- without an accepted bulk control EVERY
+  Gamma row of a run without a line is "diagnostic", also against an accepted same-box control and the local-half variant.
+  Erik 12 Dec: diagnostic (iv) stays as it is (sections 15, 17: decided by the cell size only, also when the bulk control is
+  rejected for another reason such as a different dmu, T or coexistence line).
 
 ---
 

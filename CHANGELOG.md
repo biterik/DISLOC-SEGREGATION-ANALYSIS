@@ -5,6 +5,31 @@ the definition set (D1, D2, ...) it implements (see docs/DEFINITIONS.md).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+Release notes: docs/RELEASE-NOTES_v0.4.0.md. Regression on real runs: regression/results/d4/ (M5) -- every D3 number of
+every run with a coexistence line unchanged, in every table incl. the results table and Stage 4 (5 776 514 cells on
+73 runs + 7 bulk controls, 0 differences).
+**New definition set D4** (rev. 1, Erik 12 Dec 2026): D3 rev. 1 unchanged + section 26 of docs/DEFINITIONS.md -- runs
+WITHOUT a coexistence line (no first-order miscibility gap at T: at or above the critical point, or complete solubility).
+Change request HANDOFF_2026-12-12_disegreg-no-coexistence-line-change-request_from-SEG-HALF-TM.md, items N1-N7. D4 is the
+default; D1-D3 stay selectable, give unchanged numbers, and refuse a `coex_line: none` manifest.
+### Added (D4)
+- `disegreg/definitions/D4.yaml` (`extends: D3`, every D3 value repeated) + section `no_coexistence_line`.
+- Manifest (26.1): `coex_line: none`; then `dmu_coex`, `delta`, `x_coex*` absent or null, `dmu_coex_source` holds the
+  reason; the Delta consistency check is skipped. Schema 1 unchanged.
+- Reference (26.2): `coex_line: none` requires a bulk control (`x_ref_source: bulk_control`; isotherm refused); only an
+  accepted x_bc can be primary; without one: no primary reference, no headline, `ref_flag` "no accepted bulk control
+  (no coexistence line, D4 section 26)". A run without a line accepts only controls without a line and vice versa.
+- Stage 3 (26.3): no Delta_eff; `far_field_vs_coex` = "not applicable (no coexistence line)".
+- Stage 4 (26.5): sets without a line ordered / grouped by dmu / kT; new columns `dmu`, `dmu_2` in every Stage-4 row.
+- Results table: new columns `dmu`, `coex_line` (`delta` empty without a line).
+- `disegreg plot xref`: a results quantity vs the run's reference composition (`--xref x_bc` default, log axis), series
+  per character, potential and temperature -- for comparing runs at different temperatures matched by bulk composition.
+- `regression/d4/` (run_d4_regression.py, check_d4_vs_d3.py); tests/test_no_coex_line.py.
+### Changed
+- `disegreg plot delta` and `plot uptake` leave out runs without a Delta (with a note).
+- Default definition set D4; `disegreg slurm` writes `--definitions D4`.
+
 ## [0.3.0] - 2026-12-03
 Release notes: docs/RELEASE-NOTES_v0.3.0.md. Regression on real runs: regression/results/d3/ (M5: Mendelev Nb, Lee-Shim Cu;
 cmmg job 23622041: Zhou Au) -- every D2 number unchanged (240 320 cells).

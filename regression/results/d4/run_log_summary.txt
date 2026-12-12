@@ -1,0 +1,10 @@
+old code: 0.3.0 <scratchpad>/disegreg-v0.3.0/disegreg/__init__.py
+new code: 0.4.0.dev0 /Users/e.bitzek/DEVEL/DISLOC-SEGREGATION-ANALYSIS/disegreg/__init__.py
+==== set demo: 59 manifests
+---- v030-D3 demo: 785 s
+---- new-D3 demo: 790 s
+---- new-D4 demo: 770 s
+==== set mendelev: 21 manifests
+---- v030-D3 mendelev: 521 s
+---- new-D3 mendelev: 307 s
+---- new-D4 mendelev: 314 s

@@ -10,6 +10,8 @@ Signed maps: blue (negative) -- grey (zero) -- red (positive), limits +-max|valu
     gamma_curve      Gamma(R) of one run, every reference, under r (solid) and r_DXA (dashed)
     timeseries       one Stage-2 quantity vs time with the averaging window, its mean +- SEM and the drift verdict
     vs_delta         a results-table quantity vs the offset Delta, one series per character (colour) and potential (marker)
+    vs_xref          a results-table quantity vs the run's reference composition (log x), series per character (colour),
+                     potential (marker) and temperature (line style); also for runs without a coexistence line
     uptake           Stage-4 uptake exponents vs Delta, one panel per reference, with the McLean bound n = 1
     regions          concentration per region of one run (bar chart, log scale) with the reference compositions
     signed_map       any 2-D map of a signed quantity (e.g. solute excess in the Y-Z plane), symmetric colour scale
@@ -222,7 +224,9 @@ def timeseries(t, y, window=None, mean=None, sem=None, flat=None, ylabel="", tit
 
 # --------------------------------------------------------------------------------------- quantity vs Delta, uptake
 def vs_delta(rows, ylabel: str, title: str = "", log: bool = False):
-    """rows: dicts with character, potential, delta, value, error (e.g. results-table rows of one quantity)."""
+    """rows: dicts with character, potential, delta, value, error (e.g. results-table rows of one quantity).
+    Rows without a Delta (no coexistence line, D4 section 26) are left out -- plot them with vs_xref."""
+    rows = [r for r in rows if r["delta"] != "" and r["delta"] is not None and np.isfinite(float(r["delta"]))]
     pots = sorted({r["potential"] for r in rows})
     with _ctx():
         fig, (ax,), leg = _legend_row(["main"])
@@ -248,10 +252,49 @@ def vs_delta(rows, ylabel: str, title: str = "", log: bool = False):
     return fig
 
 
+XREF_LABEL = {"x_bc": "bulk-control solute fraction $x_{bc}$", "x_iso": "isotherm solute fraction $x_{iso}$",
+              "c_B": "far-field solute fraction $c_B$", "given": "reference solute fraction $x_{ref}$"}
+LINESTYLES = ("-", "--", ":", "-.")
+
+
+def vs_xref(rows, ylabel: str, xref: str = "x_bc", title: str = "", log: bool = False):
+    """rows: dicts with character, potential, temperature, x (the run's reference composition ``xref``), value, error.
+    x on a log axis. Colour = character, marker = potential, line style = temperature (K)."""
+    pots = sorted({r["potential"] for r in rows})
+    temps = sorted({float(r["temperature"]) for r in rows})
+    with _ctx():
+        fig, (ax,), leg = _legend_row(["main"])
+        for ch in ("d0", "d30", "d60", "d90"):
+            for k, pot in enumerate(pots):
+                for j, T in enumerate(temps):
+                    rs = sorted((r for r in rows if r["character"] == ch and r["potential"] == pot
+                                 and float(r["temperature"]) == T), key=lambda r: float(r["x"]))
+                    if not rs:
+                        continue
+                    x = np.array([float(r["x"]) for r in rs])
+                    v = np.array([float(r["value"]) for r in rs])
+                    e = np.array([float(r["error"]) if r["error"] != "" else np.nan for r in rs])
+                    parts = [CHARACTER_NAME[ch]] + ([pot] if len(pots) > 1 else []) + ([f"{T:g} K"] if len(temps) > 1
+                                                                                         else [])
+                    ax.errorbar(x, v, yerr=np.where(np.isfinite(e), e, 0), color=CHARACTER_COLOUR[ch],
+                                marker=MARKERS[k % len(MARKERS)], ls=LINESTYLES[j % len(LINESTYLES)], capsize=3,
+                                label=", ".join(parts))
+        ax.set_xscale("log")
+        if log:
+            ax.set_yscale("log")
+        ax.set_xlabel(XREF_LABEL.get(xref, xref))
+        ax.set_ylabel(ylabel)
+        ax.set_title(_wrap(title or ylabel), fontsize=14)
+        h, lab = ax.get_legend_handles_labels()
+        leg.legend(h, lab, loc="center", ncol=2 if len(lab) > 4 else max(1, len(lab)), frameon=False)
+    return fig
+
+
 def uptake(stage4_rows, title: str = "Core uptake exponent between neighbouring offsets"):
     """Stage-4 rows of analysis 'uptake' (n_up); x = midpoint of the two offsets; one panel per reference (no shared
-    second axis), the McLean bound n_up = 1 as a line."""
-    rows = [r for r in stage4_rows if r["analysis"] == "uptake"]
+    second axis), the McLean bound n_up = 1 as a line. Rows without a Delta (no coexistence line) are left out."""
+    rows = [r for r in stage4_rows if r["analysis"] == "uptake" and np.isfinite(float(r["delta"]))
+            and np.isfinite(float(r["delta_2"]))]
     refs = [x for x in ("c_B", "x_iso", "x_bc") if any(r["ref"] == x for r in rows)] or sorted({r["ref"] for r in rows})
     pots = sorted({r["potential"] for r in rows})
     with _ctx():
