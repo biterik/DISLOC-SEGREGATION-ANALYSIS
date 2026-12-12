@@ -61,6 +61,8 @@ BSD-3-Clause, see [LICENSE](LICENSE). How to cite: [CITATION.cff](CITATION.cff).
 
 - v0.3.0 (definition set D3 rev. 1 = D2 rev. 3 unchanged + cell-strain sections 18-25):
   [10.5281/zenodo.24791244](https://doi.org/10.5281/zenodo.24791244)
+- v0.4.0 (definition set D4 rev. 1 = D3 rev. 1 unchanged + section 26, runs without a coexistence line):
+  [10.5281/zenodo.25136509](https://doi.org/10.5281/zenodo.25136509)
 
 Cite the DOI of the version you used, together with the definition set label (D1, D2, D3 or D4), so a number can be traced to its code
 and definitions.

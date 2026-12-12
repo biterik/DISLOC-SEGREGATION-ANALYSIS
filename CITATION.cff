@@ -57,6 +57,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24791244
     description: "DOI of version 0.3.0 (definition set D3 rev. 1 = D2 rev. 3 unchanged + sections 18-25, cell strain)"
+  - type: doi
+    value: 10.5281/zenodo.25136509
+    description: "DOI of version 0.4.0 (definition set D4 rev. 1 = D3 rev. 1 unchanged + section 26, no coexistence line)"
 keywords:
   - materials science
   - atomistic simulation

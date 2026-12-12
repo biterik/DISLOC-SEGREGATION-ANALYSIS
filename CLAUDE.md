@@ -154,7 +154,8 @@ analysis package, `disegreg`, used read-only by all simulation projects. Read, i
   plot xref. 187 tests (tests/test_no_coex_line.py).
 - Regression (M5, regression/results/d4/): v0.3.0-D3 vs v0.4-D4 on 59 demo runs + 14 Mendelev runs with 7 real controls:
   5 776 514 cells, 0 differences. Independent code review: 1 spec gap (roles with x_sb) fixed, plot-uptake note added.
-- Released v0.4.0 12 Dec (merge into main, tag v0.4.0, GitHub release); Zenodo DOI and ANNOUNCE: see below once done.
+- RELEASED v0.4.0 12 Dec (merge 15c7840, tag v0.4.0, GitHub release, pushed by Claude); Zenodo DOI v0.4.0
+  10.5281/zenodo.25136509 (README, CITATION.cff); ANNOUNCE_disegreg-v0.4.0_2026-12-12.md in CLAUDE-NOTES.
 
 ## Next steps
 1. Hand each project instance its "how to call disegreg" note (docs/HOWTO_PROJECTS.md); a Ni-Al demo manifest is still missing
